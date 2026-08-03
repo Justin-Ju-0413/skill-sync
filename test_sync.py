@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import os
 import shutil
@@ -129,6 +130,87 @@ class TestMetadata(unittest.TestCase):
         r = sync.compare_skills(remote, manifest)
         self.assertEqual([n for n, _ in r["changed"]], ["a"])
         self.assertEqual([n for n, _ in r["conflict"]], ["c"])
+
+
+class TestCollect(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.common = os.path.join(self.repo, "common")
+        os.makedirs(self.common)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def make_remote(self, skill, sha_overwrite=None, conflicts=None):
+        """构造一个临时"端"，返回路径。多次调用返回不同目录。"""
+        self._remote_n = getattr(self, "_remote_n", 0) + 1
+        d = os.path.join(self.tmp, "remote_%s_%d" % (skill, self._remote_n))
+        make_skill(d, skill)
+        return d
+
+    def test_collect_new_skill(self):
+        d = self.make_remote("foo")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(self.common, "foo", "SKILL.md")))
+        meta = sync.load_metadata(os.path.join(self.repo, "meta.json"))
+        self.assertIn("foo", meta["skills"])
+        self.assertEqual(meta["skills"]["foo"]["sources"], ["test"])
+
+    def test_collect_duplicate_is_skipped(self):
+        d = self.make_remote("foo")
+        meta = {"version": 1, "skills": {"foo": {"sha256": sync.scan_skills(d)["foo"], "sources": ["other"], "updated_at": "x"}}}
+        sync.save_metadata(os.path.join(self.repo, "meta.json"), meta)
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        meta2 = sync.load_metadata(os.path.join(self.repo, "meta.json"))
+        self.assertEqual(meta2["skills"]["foo"]["sha256"], meta["skills"]["foo"]["sha256"])
+        self.assertEqual(meta2["skills"]["foo"]["sources"], ["other", "test"])  # 新来源端追加，不覆盖
+
+    def test_collect_same_remote_skipped_when_common_has_it(self):
+        d = self.make_remote("foo")
+        make_skill(self.common, "foo")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        meta2 = sync.load_metadata(os.path.join(self.repo, "meta.json"))
+        self.assertIn("foo", meta2["skills"])
+        self.assertNotIn("conflicts", meta2["skills"]["foo"])
+
+    def test_collect_conflict_keeps_both(self):
+        d1 = self.make_remote("bar")
+        d2 = self.make_remote("bar")
+        with open(os.path.join(d2, "bar", "SKILL.md"), "a") as f:
+            f.write("\ndifferent")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"first": d1, "second": d2}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(self.common, "bar", "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(self.common, "bar@second", "SKILL.md")))
+        meta = sync.load_metadata(os.path.join(self.repo, "meta.json"))
+        self.assertIn("conflicts", meta["skills"]["bar"])
+        self.assertIn("second", meta["skills"]["bar"]["conflicts"])
+
+    def test_collect_dry_run_writes_nothing(self):
+        d = self.make_remote("baz")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=True))
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "meta.json")))
+        self.assertEqual(os.listdir(self.common), [])
 
 
 if __name__ == "__main__":

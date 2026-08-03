@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -168,6 +169,106 @@ def main():
         from sync import cmd_selftest
         return cmd_selftest(args)
     return parser.error(f"command {args.command} not implemented yet")
+
+
+def parse_only(args):
+    """返回端名列表或 None（全部）。非法端名 → 报错并退出。"""
+    if not args.only:
+        return None
+    names = [n.strip() for n in args.only.split(",") if n.strip()]
+    invalid = [n for n in names if n not in ENDPOINTS]
+    if invalid:
+        print(f"error: 未知端名: {', '.join(invalid)}（可用: {', '.join(ENDPOINTS)}）", file=sys.stderr)
+        sys.exit(1)
+    return names
+
+
+def git_commit(repo_dir, message):
+    """仓库无 .git 先 init；提交成功返回 True。"""
+    try:
+        if not os.path.isdir(os.path.join(repo_dir, ".git")):
+            subprocess.run(["git", "init"], cwd=repo_dir, check=True, capture_output=True)
+        subprocess.run(["git", "add", "-A"], cwd=repo_dir, check=True, capture_output=True)
+        result = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=repo_dir, capture_output=True)
+        if result.returncode == 0:
+            return True  # 无变更
+        subprocess.run(["git", "commit", "-m", message], cwd=repo_dir, check=True, capture_output=True)
+        return True
+    except (OSError, subprocess.CalledProcessError):
+        warn(f"git 提交失败（{message}）")
+        return False
+
+
+def atomic_copy(src, dst):
+    """复制 src 目录到 dst.tmp-<pid>，成功后原子替换 dst。"""
+    tmp = f"{dst}.tmp-{os.getpid()}"
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    shutil.copytree(src, tmp)
+    if os.path.exists(dst):
+        shutil.rmtree(dst)
+    os.rename(tmp, dst)
+
+
+def cmd_collect(args):
+    endpoints = ENDPOINTS if parse_only(args) is None else {n: ENDPOINTS[n] for n in parse_only(args)}
+    meta = load_metadata(METADATA_FILE)
+    skills = meta.setdefault("skills", {})
+    os.makedirs(COMMON_DIR, exist_ok=True)
+    stats = {"new": 0, "updated": 0, "conflict": 0, "skipped": 0}
+    actions = []
+
+    for endpoint, path in sorted(endpoints.items()):
+        remote = scan_skills(path)
+        if not remote:
+            if not os.path.isdir(path):
+                warn(f"端 {endpoint} 路径不存在: {path}")
+            continue
+        for name, sha in sorted(remote.items()):
+            src = os.path.join(path, name)
+            existing = os.path.join(COMMON_DIR, name)
+            if os.path.isdir(existing):
+                if dir_sha256(existing) == sha:
+                    stats["skipped"] += 1
+                    entry = skills.setdefault(name, {})
+                    entry["sha256"] = sha
+                    sources = entry.setdefault("sources", [])
+                    if endpoint not in sources:
+                        sources.append(endpoint)
+                    entry["updated_at"] = _now()
+                    continue
+                dest_name = f"{name}@{endpoint}"
+                entry = skills.setdefault(name, {})
+                conflicts = entry.setdefault("conflicts", {})
+                conflicts[endpoint] = sha
+                stats["conflict"] += 1
+            else:
+                entry = skills.setdefault(name, {"sha256": sha, "sources": [], "updated_at": _now()})
+                entry["sha256"] = sha
+                sources = entry.setdefault("sources", [])
+                if endpoint not in sources:
+                    sources.append(endpoint)
+                entry["updated_at"] = _now()
+                stats["new"] += 1
+                dest_name = name
+            dst = os.path.join(COMMON_DIR, dest_name)
+            actions.append(f"collect {endpoint}:{name} -> common/{dest_name}")
+            if not args.dry_run:
+                atomic_copy(src, dst)
+
+    for a in actions:
+        info(a)
+    info(f"collect 完成: {stats['new']} 新增, {stats['updated']} 更新, {stats['conflict']} 冲突, {stats['skipped']} 跳过")
+    if args.dry_run:
+        return 0
+    save_metadata(METADATA_FILE, meta)
+    git_commit(REPO_DIR, f"sync: collect {stats['new']} new, {stats['updated']} updated, {stats['conflict']} conflict")
+    return 0
+
+
+def _now():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
 if __name__ == "__main__":
