@@ -213,5 +213,76 @@ class TestCollect(unittest.TestCase):
         self.assertEqual(os.listdir(self.common), [])
 
 
+class TestPush(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.common = os.path.join(self.repo, "common")
+        os.makedirs(self.common)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_push_copies_missing_skill(self):
+        make_skill(self.common, "foo")
+        target = os.path.join(self.tmp, "target")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": target}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(target, "foo", "SKILL.md")))
+
+    def test_push_is_idempotent(self):
+        make_skill(self.common, "foo")
+        target = os.path.join(self.tmp, "target")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": target}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(target, "foo", "SKILL.md")))
+
+    def test_push_creates_target_dir(self):
+        make_skill(self.common, "foo")
+        target = os.path.join(self.tmp, "nonexistent", "skills")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": target}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(target, "foo", "SKILL.md")))
+
+    def test_push_skips_conflict_copies(self):
+        make_skill(self.common, "bar")
+        make_skill(self.common, "bar@codex")
+        with open(os.path.join(self.common, "bar@codex", "SKILL.md"), "a") as f:
+            f.write("conflict version")
+        target = os.path.join(self.tmp, "target")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": target}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        names = os.listdir(target)
+        self.assertIn("bar", names)
+        self.assertNotIn("bar@codex", names)
+
+    def test_push_overwrites_changed(self):
+        make_skill(self.common, "foo", extra="v1")
+        target = os.path.join(self.tmp, "target")
+        os.makedirs(target, exist_ok=True)
+        make_skill(target, "foo", extra="old version")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": target}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        with open(os.path.join(target, "foo", "SKILL.md")) as f:
+            content = f.read()
+        self.assertIn("v1", content)
+
+
 if __name__ == "__main__":
     unittest.main()

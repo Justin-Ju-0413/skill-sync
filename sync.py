@@ -266,6 +266,46 @@ def cmd_collect(args):
     return 0
 
 
+def cmd_push(args):
+    endpoints = ENDPOINTS if parse_only(args) is None else {n: ENDPOINTS[n] for n in parse_only(args)}
+    meta = load_metadata(METADATA_FILE)
+    skills = meta.get("skills", {})
+    stats = {"updated": 0, "skipped": 0}
+    actions = []
+
+    common_names = sorted(
+        n for n in os.listdir(COMMON_DIR)
+        if os.path.isdir(os.path.join(COMMON_DIR, n)) and not n.startswith(".") and "@" not in n
+    ) if os.path.isdir(COMMON_DIR) else []
+
+    for endpoint, path in sorted(endpoints.items()):
+        os.makedirs(path, exist_ok=True)
+        remote = scan_skills(path)
+        for name in common_names:
+            src = os.path.join(COMMON_DIR, name)
+            if "@" in name:
+                continue
+            entry = skills.get(name)
+            if entry and "conflicts" in entry:
+                info(f"skip {endpoint}:{name}（存在冲突副本，请手动处理: conflicts 命令）")
+                continue
+            dst = os.path.join(path, name)
+            if remote.get(name) == dir_sha256(src):
+                stats["skipped"] += 1
+                continue
+            actions.append(f"push {name} -> {endpoint}/")
+            stats["updated"] += 1
+            if not args.dry_run:
+                atomic_copy(src, dst)
+
+    for a in actions:
+        info(a)
+    info(f"push 完成: {stats['updated']} 更新, {stats['skipped']} 跳过")
+    if not args.dry_run:
+        git_commit(REPO_DIR, f"sync: push {stats['updated']} updated, {stats['skipped']} skipped")
+    return 0
+
+
 def _now():
     import datetime
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
