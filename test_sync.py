@@ -88,5 +88,48 @@ class TestUtils(unittest.TestCase):
             self.assertEqual(f.read().strip().splitlines()[-1], "content")
 
 
+class TestMetadata(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_load_missing_returns_empty(self):
+        data = sync.load_metadata(os.path.join(self.tmp, "nope.json"))
+        self.assertEqual(data, sync.empty_metadata())
+
+    def test_save_and_load_roundtrip(self):
+        path = os.path.join(self.tmp, "meta.json")
+        data = {"version": 1, "skills": {"foo": {"sha256": "ab" * 32, "sources": ["codex"], "updated_at": "t"}}}
+        sync.save_metadata(path, data)
+        self.assertEqual(sync.load_metadata(path), data)
+
+    def test_load_corrupt_returns_empty(self):
+        path = os.path.join(self.tmp, "meta.json")
+        with open(path, "w") as f:
+            f.write("{broken")
+        self.assertEqual(sync.load_metadata(path), sync.empty_metadata())
+
+    def test_compare_new_and_same(self):
+        remote = {"a": "h1", "b": "h2"}
+        manifest = {"a": {"sha256": "h1"}}
+        r = sync.compare_skills(remote, manifest)
+        self.assertEqual([n for n, _ in r["new"]], ["b"])
+        self.assertEqual([n for n, _ in r["same"]], ["a"])
+        self.assertEqual(r["changed"], [])
+        self.assertEqual(r["conflict"], [])
+
+    def test_compare_changed_and_conflict(self):
+        remote = {"a": "h2", "c": "h3"}
+        manifest = {
+            "a": {"sha256": "h1"},
+            "c": {"sha256": "h3", "conflicts": {"codex": "h9"}},
+        }
+        r = sync.compare_skills(remote, manifest)
+        self.assertEqual([n for n, _ in r["changed"]], ["a"])
+        self.assertEqual([n for n, _ in r["conflict"]], ["c"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,9 @@
 codex / hermes 四端 skills 目录间同步通用技能。
 """
 import argparse
+import datetime
 import hashlib
+import json
 import os
 import shutil
 import sys
@@ -110,6 +112,50 @@ def copy_tree(src, dst):
             shutil.copytree(s, d, dirs_exist_ok=True)
         else:
             shutil.copy2(s, d)
+
+
+def empty_metadata():
+    return {"version": 1, "skills": {}}
+
+
+def load_metadata(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or "skills" not in data:
+            return empty_metadata()
+        return data
+    except (OSError, ValueError):
+        return empty_metadata()
+
+
+def save_metadata(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def compare_skills(remote, manifest):
+    """remote: {name: sha}；manifest: {name: {sha256, conflicts?...}}。
+
+    返回四类列表，每项 (name, sha)：
+      new      远程有、清单无
+      same     校验和一致
+      changed  校验和不同且非冲突项
+      conflict 清单中标记过冲突的项（远程侧）
+    """
+    result = {"new": [], "same": [], "changed": [], "conflict": []}
+    for name, sha in sorted(remote.items()):
+        entry = manifest.get(name)
+        if entry is None:
+            result["new"].append((name, sha))
+        elif "conflicts" in entry:
+            result["conflict"].append((name, sha))
+        elif entry.get("sha256") == sha:
+            result["same"].append((name, sha))
+        else:
+            result["changed"].append((name, sha))
+    return result
 
 
 def main():
