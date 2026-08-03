@@ -320,5 +320,14 @@ class TestStatus(unittest.TestCase):
         self.assertTrue(any("ghost" in str(c.args[0]) for c in w.call_args_list))
 
 
+class TestSelftest(unittest.TestCase):
+    def test_selftest_returns_zero(self):
+        from unittest.mock import patch
+        with patch("sync.REPO_DIR", tempfile.mkdtemp()), \
+             patch("sync.ENDPOINTS", {}):
+            code = sync.cmd_selftest(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

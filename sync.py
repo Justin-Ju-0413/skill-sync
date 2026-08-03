@@ -27,6 +27,7 @@ ENDPOINTS = {
 # 使 `python3 sync.py` 直接运行时也能以 `import sync` / patch.multiple("sync")
 # 方式被 selftest 与单元测试引用（模块名统一为 "sync"）。
 sys.modules.setdefault("sync", sys.modules[__name__])
+import sync  # noqa: F811 — 自身以 "sync" 名注册后绑定，供 cmd_selftest 引用
 
 
 def warn(msg):
@@ -366,6 +367,79 @@ def cmd_conflicts(args):
 def _now():
     import datetime
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def cmd_selftest(args):
+    """在临时目录模拟完整流程：collect → push → 冲突 → 幂等。"""
+    import tempfile as _tf
+    base = _tf.mkdtemp(prefix="skill-sync-selftest-")
+    repo = os.path.join(base, "repo")
+    common = os.path.join(repo, "common")
+    os.makedirs(common)
+    endpoints = {
+        "alpha": os.path.join(base, "alpha"),
+        "beta": os.path.join(base, "beta"),
+    }
+    # alpha 有 foo, beta 有 foo(不同) + bar
+    _mk_skill(endpoints["alpha"], "foo", extra="v1")
+    _mk_skill(endpoints["beta"], "foo", extra="v2-different")
+    _mk_skill(endpoints["beta"], "bar", extra="unique")
+    # 干扰项：zip、无 SKILL.md、隐藏目录
+    os.makedirs(os.path.join(endpoints["alpha"], "junk.zip"))
+    os.makedirs(os.path.join(endpoints["alpha"], "plain"))
+    os.makedirs(os.path.join(endpoints["alpha"], ".hidden"))
+
+    ns = argparse.Namespace(only=None, dry_run=False)
+    with _patched(repo, common, endpoints):
+        assert sync.cmd_collect(ns) == 0, "collect 失败"
+        meta = sync.load_metadata(os.path.join(repo, "metadata.json"))
+        assert "foo" in meta["skills"], "foo 未入清单"
+        assert "bar" in meta["skills"], "bar 未入清单"
+        assert "beta" in meta["skills"]["foo"]["conflicts"], "foo 冲突未记录"
+        assert os.path.isdir(os.path.join(common, "foo@beta")), "冲突副本缺失"
+        assert not os.path.exists(os.path.join(common, "junk.zip")), "zip 不应入仓库"
+        assert not os.path.exists(os.path.join(common, "plain")), "无 SKILL.md 不应入仓库"
+        # 同步到无任何技能的 beta
+        target = endpoints["beta"]
+        assert sync.cmd_push(ns) == 0, "push 失败"
+        assert os.path.isfile(os.path.join(target, "bar", "SKILL.md")), "bar 未推送"
+        assert os.path.isfile(os.path.join(target, "foo", "SKILL.md")), "foo 主副本已推送（覆盖 beta 的旧版本）"
+        assert not os.path.exists(os.path.join(target, "foo@beta")), "冲突副本不应推送"
+        assert not os.path.exists(os.path.join(target, "junk.zip")), "zip 不应推送"
+        # 幂等
+        before = dict(sync.scan_skills(target))
+        sync.cmd_push(ns)
+        after = dict(sync.scan_skills(target))
+        assert before == after, "第二次 push 不应改变内容"
+
+    import shutil as _sh
+    _sh.rmtree(base, ignore_errors=True)
+    info("selftest 通过: collect/push/冲突/幂等 全部正确")
+    return 0
+
+
+def _mk_skill(root, name, extra="content"):
+    """selftest 用：创建一个最小 SKILL.md 技能目录。"""
+    d = os.path.join(root, name)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "SKILL.md"), "w") as f:
+        f.write(f"---\ndescription: {name}\n---\n\n{extra}\n")
+
+
+def _patched(repo, common, endpoints):
+    """上下文管理器：临时替换全局路径常量。
+
+    依赖 sync.py 顶部的 `sys.modules.setdefault("sync", ...)` 注册，
+    直接运行 `python3 sync.py selftest` 时同样生效。
+    """
+    from unittest.mock import patch
+    return patch.multiple(
+        "sync",
+        REPO_DIR=repo,
+        COMMON_DIR=common,
+        METADATA_FILE=os.path.join(repo, "metadata.json"),
+        ENDPOINTS=endpoints,
+    )
 
 
 if __name__ == "__main__":
