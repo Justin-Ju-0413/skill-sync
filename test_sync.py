@@ -284,5 +284,41 @@ class TestPush(unittest.TestCase):
         self.assertIn("v1", content)
 
 
+class TestStatus(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_render_manifest_contains_rows(self):
+        meta = {
+            "version": 1,
+            "skills": {
+                "foo": {"sha256": "ab" * 32, "sources": ["opencode", "codex"], "updated_at": "t1"},
+                "bar": {"sha256": "cd" * 32, "sources": ["codex"], "updated_at": "t2", "conflicts": {"codex": "ef" * 32}},
+            },
+        }
+        text = sync.render_manifest(meta)
+        self.assertIn("| foo |", text)
+        self.assertIn("abababab", text)
+        self.assertIn("| bar |", text)
+        self.assertIn("冲突", text)
+
+    def test_render_manifest_empty(self):
+        text = sync.render_manifest(sync.empty_metadata())
+        self.assertIn("技能总数: 0", text)
+
+    def test_status_missing_endpoint_warns(self):
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"ghost": os.path.join(self.tmp, "nope")}), \
+             patch("sync.METADATA_FILE", os.path.join(self.tmp, "meta.json")), \
+             patch("sync.COMMON_DIR", os.path.join(self.tmp, "common")), \
+             patch("sync.info"), patch("sync.warn") as w:
+            code = sync.cmd_status(argparse.Namespace(only=None))
+        self.assertEqual(code, 0)
+        self.assertTrue(any("ghost" in str(c.args[0]) for c in w.call_args_list))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -168,7 +168,13 @@ def main():
     if args.command == "selftest":
         from sync import cmd_selftest
         return cmd_selftest(args)
-    return parser.error(f"command {args.command} not implemented yet")
+    handlers = {
+        "collect": cmd_collect,
+        "push": cmd_push,
+        "status": cmd_status,
+        "conflicts": cmd_conflicts,
+    }
+    return handlers[args.command](args)
 
 
 def parse_only(args):
@@ -303,6 +309,57 @@ def cmd_push(args):
     info(f"push 完成: {stats['updated']} 更新, {stats['skipped']} 跳过")
     if not args.dry_run:
         git_commit(REPO_DIR, f"sync: push {stats['updated']} updated, {stats['skipped']} skipped")
+    return 0
+
+
+def render_manifest(meta):
+    skills = meta.get("skills", {})
+    conflicts = sum(1 for e in skills.values() if "conflicts" in e)
+    lines = [
+        "# Skill Manifest",
+        f"生成时间: {_now()}",
+        f"技能总数: {len(skills)} | 冲突: {conflicts}",
+        "",
+        "| 技能 | 校验和(8位) | 来源 | 冲突 |",
+        "|---|---|---|---|",
+    ]
+    for name in sorted(skills):
+        entry = skills[name]
+        sha = entry.get("sha256", "?" )[:8]
+        sources = ",".join(entry.get("sources", [])) or "-"
+        cfl = ",".join(entry.get("conflicts", {}).keys()) or "-"
+        lines.append(f"| {name} | {sha} | {sources} | {cfl} |")
+    return "\n".join(lines) + "\n"
+
+
+def cmd_status(args):
+    meta = load_metadata(METADATA_FILE)
+    skills = meta.get("skills", {})
+    common_count = len(os.listdir(COMMON_DIR)) if os.path.isdir(COMMON_DIR) else 0
+    info(f"中心仓库: {common_count} 技能, {sum(1 for e in skills.values() if 'conflicts' in e)} 冲突")
+    endpoints = ENDPOINTS if parse_only(args) is None else {n: ENDPOINTS[n] for n in parse_only(args)}
+    for endpoint, path in sorted(endpoints.items()):
+        if not os.path.isdir(path):
+            warn(f"端 {endpoint} 路径不存在: {path}")
+            continue
+        remote = scan_skills(path)
+        diff = compare_skills(remote, skills)
+        info(f"{endpoint}: {len(remote)} 技能 | 新: {len(diff['new'])} 不同: {len(diff['changed'])} 冲突: {len(diff['conflict'])}")
+    return 0
+
+
+def cmd_conflicts(args):
+    meta = load_metadata(METADATA_FILE)
+    skills = meta.get("skills", {})
+    found = False
+    for name in sorted(skills):
+        entry = skills[name]
+        conflicts = entry.get("conflicts", {})
+        if conflicts:
+            found = True
+            info(f"冲突: {name} (common/{name} 与 common/{name}@{','.join(conflicts)})")
+    if not found:
+        info("无冲突")
     return 0
 
 
