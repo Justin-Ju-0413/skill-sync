@@ -1,9 +1,12 @@
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -531,6 +534,100 @@ class TestBuildState(unittest.TestCase):
         self.assertEqual(s["sha8"], "a1b2c3d4")
         self.assertEqual(s["sources"], ["ep"])
         self.assertEqual(s["updated_at"], "2026-08-04T00:00:00+00:00")
+
+
+class TestServe(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.common = os.path.join(self.repo, "common")
+        os.makedirs(self.common)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def start_server(self, port=0, endpoints=None, meta=None):
+        from unittest.mock import patch
+        eps = endpoints or {"ep": os.path.join(self.tmp, "ep")}
+        p = patch.multiple("sync", COMMON_DIR=self.common,
+                           METADATA_FILE=os.path.join(self.repo, "meta.json"),
+                           ENDPOINTS=eps)
+        p.start()
+        self.addCleanup(p.stop)
+        args = argparse.Namespace(port=port, host="127.0.0.1")
+        sync._serve_httpd = None
+        self.serve_result = []
+        self.serve_thread = threading.Thread(
+            target=lambda: self.serve_result.append(sync.cmd_serve(args)),
+            daemon=True)
+        self.serve_thread.start()
+        deadline = time.time() + 10
+        while sync._serve_httpd is None and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertIsNotNone(sync._serve_httpd, "服务器未在 10s 内就绪")
+        return sync._serve_httpd
+
+    def stop_server(self, httpd):
+        httpd.shutdown()
+        httpd.server_close()
+        self.serve_thread.join(timeout=5)
+        self.assertEqual(self.serve_result, [0])
+
+    def request(self, httpd, path):
+        import urllib.request
+        port = httpd.server_address[1]
+        return urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5)
+
+    def test_serve_api_state(self):
+        make_skill(self.common, "foo")
+        make_skill(os.path.join(self.tmp, "ep"), "foo")
+        httpd = self.start_server()
+        try:
+            with self.request(httpd, "/api/state") as r:
+                self.assertEqual(r.status, 200)
+                self.assertIn("application/json", r.headers["Content-Type"])
+                data = json.load(r)
+            self.assertEqual(data["summary"]["total_skills"], 1)
+            self.assertEqual(data["endpoints"]["ep"]["diff"]["same"], 1)
+        finally:
+            self.stop_server(httpd)
+
+    def test_serve_html_page(self):
+        make_skill(self.common, "foo")
+        httpd = self.start_server()
+        try:
+            with self.request(httpd, "/") as r:
+                self.assertEqual(r.status, 200)
+                self.assertIn("text/html", r.headers["Content-Type"])
+                body = r.read().decode("utf-8")
+            self.assertIn("<html", body)
+            self.assertIn("skill-sync", body)
+            self.assertIn("/api/state", body)
+            self.assertIn("chart-container", body)
+        finally:
+            self.stop_server(httpd)
+
+    def test_serve_404(self):
+        httpd = self.start_server()
+        try:
+            import urllib.error
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                self.request(httpd, "/nope")
+            self.assertEqual(cm.exception.code, 404)
+        finally:
+            self.stop_server(httpd)
+
+    def test_serve_port_in_use(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        port = s.getsockname()[1]
+        try:
+            args = argparse.Namespace(port=port, host="127.0.0.1")
+            self.assertEqual(sync.cmd_serve(args), 1)
+        finally:
+            s.close()
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ codex / hermes 四端 skills 目录间同步通用技能。
 import argparse
 import datetime
 import hashlib
+import http.server
 import json
 import os
 import shutil
@@ -164,9 +165,11 @@ def compare_skills(remote, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description="skill-sync 跨 agent 技能同步")
-    parser.add_argument("command", choices=["collect", "push", "status", "conflicts", "selftest"])
+    parser.add_argument("command", choices=["collect", "push", "status", "conflicts", "selftest", "serve"])
     parser.add_argument("--only", help="逗号分隔的端名，如 opencode,codex")
     parser.add_argument("--dry-run", action="store_true", help="只打印将要执行的操作")
+    parser.add_argument("--port", type=int, help="serve 端口（默认 8765）")
+    parser.add_argument("--host", help="serve 监听地址（默认 127.0.0.1）")
     args = parser.parse_args()
     if args.command == "selftest":
         from sync import cmd_selftest
@@ -176,6 +179,7 @@ def main():
         "push": cmd_push,
         "status": cmd_status,
         "conflicts": cmd_conflicts,
+        "serve": cmd_serve,
     }
     return handlers[args.command](args)
 
@@ -472,6 +476,73 @@ def build_state():
         "skills": skills,
         "conflicts": conflicts,
     }
+
+
+_serve_httpd = None
+
+
+class _DashboardHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/":
+            body = PAGE_HTML.encode("utf-8")
+            self._respond(200, "text/html; charset=utf-8", body)
+        elif self.path == "/api/state":
+            body = json.dumps(build_state(), ensure_ascii=False).encode("utf-8")
+            self._respond(200, "application/json; charset=utf-8", body)
+        else:
+            self._respond(404, "application/json; charset=utf-8", b'{"error": "not found"}')
+
+    def _respond(self, code, ctype, body):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):
+        pass  # 静默请求日志，避免噪音
+
+
+PAGE_HTML = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>skill-sync 仪表盘</title>
+</head>
+<body>
+<h1>skill-sync 仪表盘（占位页 — Task 3 替换）</h1>
+<div id="chart-container"></div>
+<script>
+fetch('/api/state').then(r => r.json()).then(s => {
+  document.body.innerHTML += '<pre>' + JSON.stringify(s.summary) + '</pre>';
+});
+</script>
+</body>
+</html>
+"""
+
+
+def cmd_serve(args):
+    host = getattr(args, "host", None) or "127.0.0.1"
+    port = getattr(args, "port", None)
+    if port is None:
+        port = 8765
+    global _serve_httpd
+    try:
+        httpd = http.server.ThreadingHTTPServer((host, port), _DashboardHandler)
+    except OSError as e:
+        print(f"error: 启动失败（{e}）——端口 {port} 可能被占用，试试 --port 8766", file=sys.stderr)
+        return 1
+    _serve_httpd = httpd
+    info(f"仪表盘: http://{host}:{httpd.server_address[1]}")
+    info("Ctrl+C 退出")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
 
 
 def cmd_selftest(args):
