@@ -1,0 +1,4 @@
+interface:
+  display_name: "PPT Polish Director"
+  short_description: "Adds story, design, and QA discipline to PPT creation."
+  default_prompt: "Use this skill to plan, polish, and QA a high-quality presentation deck."

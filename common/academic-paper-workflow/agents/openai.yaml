@@ -1,0 +1,7 @@
+interface:
+  display_name: "Academic Paper Workflow"
+  short_description: "Coordinate thesis writing, citations, format, and final checks"
+  brand_color: "#2563EB"
+  default_prompt: "Use $academic-paper-workflow to inspect and improve this thesis or paper against its local requirements."
+policy:
+  allow_implicit_invocation: true

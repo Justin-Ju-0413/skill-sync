@@ -1,0 +1,521 @@
+{
+  "version": 1,
+  "skills": {
+    "academic-paper-workflow": {
+      "sha256": "4bd1f9d959d5e00a974aa3e5373e5383da469ec5f6286073c5d31f77b1ccd11e",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "blindspot-pass": {
+      "sha256": "b6ad55d3ee0354c23846ea558c0506345a2cde563ea273095c2af7739efee687",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "brainstorm-prototypes": {
+      "sha256": "fb43d9f1ef855dab22775914b68a6326a926b3aeff09127296396692b06b0c79",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "change-quiz": {
+      "sha256": "255069491120a0a067031eaf7b47c12472e8cc20126290b9f587e3e1a8ff5749",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "changelog-generator": {
+      "sha256": "51d9dd3c6b7613f9e50a58e4497551a75e3bf26c76a914d847815ffb80e02c96",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "cli-creator": {
+      "sha256": "ef7ed531c19a41d74409c0d72c1a5be8f6ee22f019d953a9c5e634120c2b55f3",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "codex-hygiene": {
+      "sha256": "c56de9168ba1bac83694276474e25c69365d02a158a0c8860c4707263fff2a32",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "email-draft-polish": {
+      "sha256": "658243a448d93770f2985eb1608736be493d2ae35ff7e836545bc74a70f82c6b",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "frontend-design": {
+      "sha256": "827565e52bfd1f872b598b4f14ab54e9c60db799fc80e0350fc9c22766ffc66c",
+      "sources": [
+        "codex",
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "gh-address-comments": {
+      "sha256": "47f64d10682e64c8015a62c4d4ef7fa902fd7959ac76b27051cb48b2b34cba85",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "gh-fix-ci": {
+      "sha256": "f9f7c6c9e7ee7671697e5be2fa31fffa91bf5781b3a199d55f1f5073c50e391e",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "gzh-design": {
+      "sha256": "469c83b3b7d716f19d03798bcabec97dc07725674eaaf5add363da585f554eae",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "humanizer": {
+      "sha256": "e198a85e02df21e979abe4743f38271102bfc5d02571b646934e4f43c8bc0d10",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "image-to-editable-ppt": {
+      "sha256": "e171f25a2269b1357b75f22089b01a2bdfa074aaf7a1003a9e644b42d0bbcb16",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "implementation-notes": {
+      "sha256": "48396fc499719c0152f4182cfca29bf32c8c54e32f316d049547c19f14c17db7",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "implementation-plan": {
+      "sha256": "3bed431270a90ca09d4232e5d39782716823cf016b2a0cd5ab5a885b6c39ac53",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "interview-me": {
+      "sha256": "1668aabb72492f80c041b90dbe16ad48c878fc7d291299696c4c228ffa1a8c23",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "jupyter-notebook": {
+      "sha256": "9e3f23249f11f93a27daa43379156c4802325ca11035ab9e1c17071b67dc4c45",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "mck-ppt-design": {
+      "sha256": "a4916db1378eeb383a52b3a305f5887963e847c8d24ee80328218e7dc3d331dd",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "mcp-builder": {
+      "sha256": "a9a5657b7c15d8433376214afd8b87faa551a8279a28ef3aafc8b4d8ad95d11e",
+      "sources": [
+        "codex",
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "meeting-notes-and-actions": {
+      "sha256": "ad1b8bd2f4f8418c577a06819f1ee6845513e91c700a8545a57dd8d4c68c88d5",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "migrate-to-codex": {
+      "sha256": "f08b6be14e17ad6020a1bbe44b3b4a070a8685fd4a35ddc4219284b2eed072cd",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "paperjsx": {
+      "sha256": "a95169034ae1703677d9969794ce4a47cbe52c1d9b1bc8312b78599cb3ab1569",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "pdf": {
+      "sha256": "cc0478a517020adf0a663aba52282a39972135c608c3ed18aea7ab23a903045a",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00",
+      "conflicts": {
+        "opencode": "89b66cee7e45f505d902f22a15f82291063c9ec1e030ff8ada5004a06fa03914"
+      }
+    },
+    "pitch-packager": {
+      "sha256": "61f7e0207409f41b718375fb67187abfbb3bf56efba9b838cf0a42291afe29d9",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "playwright": {
+      "sha256": "ccb2c6914fff38e8ab9b2b7f64e02479a2d9f7cfd381be8c879b374dc1cf9cd3",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "ppt-agent": {
+      "sha256": "6f87f3e292f91bde58dd089d41e7ad4b113ced61cb3d9099e6884297a6b2d22b",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "ppt-polish-director": {
+      "sha256": "c040dc433e0da65309a711d02579afb478e14f6e4aba9299c4cc5921af8a0d1a",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "reference-hunt": {
+      "sha256": "96fd312fb92b09f1b660bab139173b27b06acd654d73dabc63814876ff061b79",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "security-best-practices": {
+      "sha256": "d9de56325161d846ab61e4d1e6075a7ebafae50e81f32aeb0daa03c2c401f962",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "security-ownership-map": {
+      "sha256": "cf0cf10f05b68529e9e448e4d061abbea28633f8cda8d5b0c63f6727e4c85ade",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "security-threat-model": {
+      "sha256": "a956757f19c58dc671bf47e385573121a5e962b53a43b5d3d14cb14589c17c16",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "spreadsheet-formula-helper": {
+      "sha256": "4f58cf10e02b13c2cd9974ff75751d41ee8e45f638d8329f3894e922fe57cb9d",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "systematic-debugging": {
+      "sha256": "b050cf51f648823d75f5c9388efc352ddd95db2b519a8f36fb00b965c60697d5",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "transcribe": {
+      "sha256": "7157be4ccbcd887a09697261557b252466120d6f8f870059b5da22c8257c662c",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "verification-before-completion": {
+      "sha256": "363a6828d12020555bfc8cb802237c8d97fdec3d457c06de693ae3137e313cbe",
+      "sources": [
+        "codex"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "computer-use": {
+      "sha256": "0fca08c5798b7181ad1fa380ba6c1d27c6e3e525b7a8ff08bf50fc7d7e665d23",
+      "sources": [
+        "hermes"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "dogfood": {
+      "sha256": "a2c878091cb7095a7bad984128fd789131ede3a6b8347ce6e80fb1188b2ddc1b",
+      "sources": [
+        "hermes"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "weather": {
+      "sha256": "d3bacd48091a790a596e2f88a556376b6ae8957c07f667345b74c1ed3bbf6c02",
+      "sources": [
+        "hermes"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "yuanbao": {
+      "sha256": "881625ad1581ec37fe67a14919a734282f8b882c70b6e4a6973391758a4070f0",
+      "sources": [
+        "hermes"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "agents-sdk": {
+      "sha256": "9d4bc78d9f04ee1d8031a62ef1f620adc2a7b7f68df19dcd4e32e8de3b192dcf",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "algorithmic-art": {
+      "sha256": "7b6f47a9b0797c35d8e7a82ef74688af4ddc303fd0c9f645525af3d64e535692",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "brand-guidelines": {
+      "sha256": "cc41501668fc461a0d94360f56e4191692601cbd5afe406197fcc4a2f1edb3d2",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "canvas-design": {
+      "sha256": "1f226733db2459fe1f229f702e203d57fc29663a0ec4b7fc0d466b4b9a984ced",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "claude-api": {
+      "sha256": "763e39e25559e458d47a3e194a987170089fcda4d8c006243d4fa2b0943d0ecc",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "cloudflare": {
+      "sha256": "31f19fe9185dd2f765a0dcde75a1b63287413543150230c96368c67ae8c329a8",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "cloudflare-email-service": {
+      "sha256": "6136ae033a1827755803a5302bce3f2b9faf0cd1ebd2f9db1011eff77a4ec369",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "cloudflare-one": {
+      "sha256": "037cbd83112f324511a901fbdf6b09d9535f106d21368867a7c94803d0594e33",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "cloudflare-one-migrations": {
+      "sha256": "9483593878982a5a811ae99222f244f6e6d1607489b9f48e435af2b0692272f7",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "composition-patterns": {
+      "sha256": "c6aaad55158db0168858a3f9cc8ddb4a3484346cec7f452a2fc25470ff640968",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "doc-coauthoring": {
+      "sha256": "bb40097e54fbb99b14b7fab0b9b3bae502cddfcb48ba530be2c339e2cabcbc4f",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "docx": {
+      "sha256": "91c06d02773e21af4e8e834076fc0696447ca4445fd836c043a02ef62cf5ac34",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "durable-objects": {
+      "sha256": "2abbec06875fd33747aa7bd42ab8a4b4859d150f8ff173766cfb2662e7d8dd6e",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "internal-comms": {
+      "sha256": "a72986495b9d3c6b3e66570de611f7a18e6cf10e95fa69050b1a602d9db054c0",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "pptx": {
+      "sha256": "0d2b3028f4c9c2c8d923432979b55fb831468257a420155004b649e0a421a432",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "react-best-practices": {
+      "sha256": "06c92a29e848b85ceb9b0367d4384f67c51c20b0013dd29679a3d5163e8a34b7",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "react-native-skills": {
+      "sha256": "47ac16425c958dfeb931571caa27c96b09aaaa0e3ce650eaf9acc343a0e12f0f",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "react-view-transitions": {
+      "sha256": "2ba06d79bae3ebe921b3b4c73d396aefaa3da20ddb8eff0301da725afaa08012",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "sandbox-sdk": {
+      "sha256": "0f0212f7404ef5da875338b1f446aa669a18eea2fb4e141100d206d8a816a0be",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "skill-creator": {
+      "sha256": "ad4f350be137206c6cb509aaaccf80960fd216db6ad6ef8e6f1d8920acb860b6",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "slack-gif-creator": {
+      "sha256": "9cd833b8667a1845a15533a8cd2de80351a3d90c047cd34f84c49acf7eadb72d",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "theme-factory": {
+      "sha256": "ed1f075a334124528b275d5457c399ab976f515e5397d0ec0afe8692a7045854",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "turnstile-spin": {
+      "sha256": "e35b14abd10b61aeccb3577b6d27b379190760e401843cb811964b66b05e447e",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "vercel-cli-with-tokens": {
+      "sha256": "b17015854c5b353be46533518d02980e1d8f32f0e863eb73ec80371b9f0840ac",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "vercel-optimize": {
+      "sha256": "9a2e038e2a8725ab48873d1a19d1755b81f9a438684a811e7d223fc4ae33f726",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "web-artifacts-builder": {
+      "sha256": "7460af60cf67f626b2877bc11ebe712dc8c106008405ac88aea24de4de5914f4",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "web-design-guidelines": {
+      "sha256": "d5cb29ea15d5ceeb4ef0802e75c17ef4287c6f60ff8aa05e46c6080f615178bc",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "web-perf": {
+      "sha256": "6d29b83d61b6de89318f2f20efb0744290b10faac34fc48fa4881e954bcc4278",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "webapp-testing": {
+      "sha256": "564acfdb5fc84463905a3c4e2562cb325ae6ffaf2a4bac92d93777373363501f",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "workers-best-practices": {
+      "sha256": "eb95a3b152d856ce7e067342f792b1fc325071d1419a695713feee11eb5600bb",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "wrangler": {
+      "sha256": "01bd8e417c5db99728421d93bfce57e0a53afb85350c25b9976eafbf692e0999",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "writing-guidelines": {
+      "sha256": "fac9281407badfb11a6a32df734ee93ef45283273e28e857d01891e9132c1843",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    },
+    "xlsx": {
+      "sha256": "4b40716d2bdf310e65b64012976ef36f30928b2fe007b9dd7590c15df849f8a0",
+      "sources": [
+        "opencode"
+      ],
+      "updated_at": "2026-08-04T06:44:55+00:00"
+    }
+  }
+}
