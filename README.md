@@ -17,6 +17,25 @@ python3 sync.py serve --port 8765   # 启动仪表盘 http://127.0.0.1:8765
 
 所有变更命令支持 `--dry-run`。
 
+## 下载与安装（非技术用户）
+
+从 [Releases](https://github.com/Justin-Ju-0413/skill-sync/releases) 页面下载
+对应平台的文件，无需安装 Python：
+
+| 平台 | 下载 | 打开方式 |
+|---|---|---|
+| macOS | `skill-sync-macos-vX.Y.Z.zip` | 解压 → 右键点 `skill-sync.app` → 打开 |
+| Windows | `skill-sync-windows-vX.Y.Z.exe` | 双击；如提示 SmartScreen，点「更多信息」→「仍要运行」 |
+| Linux | `skill-sync-linux-vX.Y.Z` | 终端运行 `chmod +x skill-sync-linux-vX.Y.Z && ./skill-sync-linux-vX.Y.Z` |
+
+双击后浏览器会自动打开仪表盘页面（http://127.0.0.1:8765）。
+macOS 首次打开若提示「无法验证开发者」，右键 → 打开即可（应用未签名）。
+
+- 数据存放于 `~/skill-sync/` 目录（技能清单与日志）
+- 停止方式：macOS 活动监视器或 `pkill -f skill-sync`；Windows 任务管理器；
+  Linux `pkill -f skill-sync`。再次使用只需重新双击
+- 打不开或异常时查看 `~/skill-sync/serve.log`
+
 ## 工作原理
 
 - 中心仓库 `~/skill-sync/`（git）：`common/` 存技能本体，`metadata.json` 存机器可读清单，`MANIFEST.md` 为人类可读清单
@@ -40,4 +59,22 @@ python3 sync.py serve --port 8765   # 启动仪表盘 http://127.0.0.1:8765
 ```bash
 python3 -m unittest test_sync -v
 python3 sync.py selftest
+```
+
+## 维护者发布指南
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+GitHub Actions 会自动构建三平台产物并创建 draft Release。
+到 [Releases](https://github.com/Justin-Ju-0413/skill-sync/releases) 页面
+确认产物无误后手动点「Publish release」。版本号递增：`v0.2.0`、`v1.0.0` 等。
+
+本地打包（仅 macOS 验证用）：
+
+```bash
+pip install pyinstaller
+echo "0.1.0" > VERSION.txt
+pyinstaller sync.py --name skill-sync --onefile --windowed --add-data "VERSION.txt:." --clean
 ```
