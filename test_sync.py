@@ -42,6 +42,21 @@ class TestUtils(unittest.TestCase):
         d = make_skill(self.tmp, "foo.zip")
         self.assertFalse(sync.is_skill_dir(d))
 
+    def test_is_skill_dir_zip_uppercase(self):
+        d = make_skill(self.tmp, "FOO.ZIP")
+        self.assertFalse(sync.is_skill_dir(d))
+
+    def test_parse_only_valid_names(self):
+        from unittest.mock import patch
+        ns = argparse.Namespace(only="opencode, codex")
+        with patch("sync.ENDPOINTS", {"opencode": "a", "codex": "b", "claude": "c"}):
+            self.assertEqual(sync.parse_only(ns), ["opencode", "codex"])
+
+    def test_parse_only_empty_errors(self):
+        ns = argparse.Namespace(only=" , ")
+        with self.assertRaises(SystemExit):
+            sync.parse_only(ns)
+
     def test_dir_sha256_deterministic(self):
         d = make_skill(self.tmp, "foo")
         h1 = sync.dir_sha256(d)
@@ -212,6 +227,27 @@ class TestCollect(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "meta.json")))
         self.assertEqual(os.listdir(self.common), [])
 
+    def test_collect_oserror_endpoint_skips_and_continues(self):
+        d1 = self.make_remote("foo")
+        d2 = self.make_remote("bar")
+        from unittest.mock import patch
+        orig = sync.atomic_copy
+
+        def flaky(src, dst):
+            if "foo" in dst:
+                raise OSError("boom")
+            return orig(src, dst)
+
+        with patch("sync.ENDPOINTS", {"first": d1, "second": d2}), \
+             patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True), \
+             patch("sync.atomic_copy", side_effect=flaky), patch("sync.warn") as w:
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(self.common, "bar", "SKILL.md")))
+        self.assertFalse(os.path.exists(os.path.join(self.common, "foo")))
+        self.assertTrue(any("first" in str(c.args[0]) and "处理失败" in str(c.args[0]) for c in w.call_args_list))
+
     def test_collect_writes_manifest(self):
         d = self.make_remote("qux")
         from unittest.mock import patch
@@ -292,6 +328,29 @@ class TestPush(unittest.TestCase):
         self.assertIn("bar", names)
         self.assertNotIn("bar@codex", names)
 
+    def test_push_oserror_endpoint_skips_and_continues(self):
+        make_skill(self.common, "foo")
+        make_skill(self.common, "bar")
+        t1 = os.path.join(self.tmp, "t1")
+        t2 = os.path.join(self.tmp, "t2")
+        from unittest.mock import patch
+        orig = sync.atomic_copy
+
+        def flaky(src, dst):
+            if "foo" in dst:
+                raise OSError("boom")
+            return orig(src, dst)
+
+        with patch("sync.ENDPOINTS", {"first": t1, "second": t2}), \
+             patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True), \
+             patch("sync.atomic_copy", side_effect=flaky), patch("sync.warn") as w:
+            code = sync.cmd_push(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        self.assertTrue(os.path.isfile(os.path.join(t2, "bar", "SKILL.md")))
+        self.assertFalse(os.path.exists(os.path.join(t2, "foo")))
+        self.assertTrue(any("first" in str(c.args[0]) and "处理失败" in str(c.args[0]) for c in w.call_args_list))
+
     def test_push_overwrites_changed(self):
         make_skill(self.common, "foo", extra="v1")
         target = os.path.join(self.tmp, "target")
@@ -331,6 +390,20 @@ class TestStatus(unittest.TestCase):
     def test_render_manifest_empty(self):
         text = sync.render_manifest(sync.empty_metadata())
         self.assertIn("技能总数: 0", text)
+
+    def test_status_counts_only_skill_dirs(self):
+        common = os.path.join(self.tmp, "common")
+        os.makedirs(common)
+        make_skill(common, "real")
+        make_skill(common, "real@codex")
+        os.makedirs(os.path.join(common, "notes"))
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {}), \
+             patch("sync.METADATA_FILE", os.path.join(self.tmp, "meta.json")), \
+             patch("sync.COMMON_DIR", common), patch("sync.info") as i:
+            code = sync.cmd_status(argparse.Namespace(only=None))
+        self.assertEqual(code, 0)
+        self.assertTrue(any("1 技能" in str(c.args[0]) for c in i.call_args_list))
 
     def test_status_missing_endpoint_warns(self):
         from unittest.mock import patch

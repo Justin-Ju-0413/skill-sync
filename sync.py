@@ -40,7 +40,7 @@ def info(msg):
 
 def is_skill_dir(path):
     name = os.path.basename(path)
-    if name.startswith(".") or name.endswith(".zip"):
+    if name.startswith(".") or name.lower().endswith(".zip"):
         return False
     if not os.path.isdir(path):
         return False
@@ -132,9 +132,11 @@ def load_metadata(path):
 
 
 def save_metadata(path, data):
-    with open(path, "w", encoding="utf-8") as f:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
+    os.replace(tmp, path)
 
 
 def compare_skills(remote, manifest):
@@ -179,13 +181,16 @@ def main():
 
 
 def parse_only(args):
-    """返回端名列表或 None（全部）。非法端名 → 报错并退出。"""
+    """返回端名列表或 None（全部）。非法或空列表 → 报错并退出。"""
     if not args.only:
         return None
     names = [n.strip() for n in args.only.split(",") if n.strip()]
     invalid = [n for n in names if n not in ENDPOINTS]
     if invalid:
         print(f"error: 未知端名: {', '.join(invalid)}（可用: {', '.join(ENDPOINTS)}）", file=sys.stderr)
+        sys.exit(1)
+    if not names:
+        print(f"error: --only 未指定有效端名（可用: {', '.join(ENDPOINTS)}）", file=sys.stderr)
         sys.exit(1)
     return names
 
@@ -226,42 +231,46 @@ def cmd_collect(args):
     actions = []
 
     for endpoint, path in sorted(endpoints.items()):
-        remote = scan_skills(path)
-        if not remote:
-            if not os.path.isdir(path):
-                warn(f"端 {endpoint} 路径不存在: {path}")
-            continue
-        for name, sha in sorted(remote.items()):
-            src = os.path.join(path, name)
-            existing = os.path.join(COMMON_DIR, name)
-            if os.path.isdir(existing):
-                if dir_sha256(existing) == sha:
-                    stats["skipped"] += 1
+        try:
+            remote = scan_skills(path)
+            if not remote:
+                if not os.path.isdir(path):
+                    warn(f"端 {endpoint} 路径不存在: {path}")
+                continue
+            for name, sha in sorted(remote.items()):
+                src = os.path.join(path, name)
+                existing = os.path.join(COMMON_DIR, name)
+                if os.path.isdir(existing):
+                    if dir_sha256(existing) == sha:
+                        stats["skipped"] += 1
+                        entry = skills.setdefault(name, {})
+                        entry["sha256"] = sha
+                        sources = entry.setdefault("sources", [])
+                        if endpoint not in sources:
+                            sources.append(endpoint)
+                        entry["updated_at"] = _now()
+                        continue
+                    dest_name = f"{name}@{endpoint}"
                     entry = skills.setdefault(name, {})
+                    conflicts = entry.setdefault("conflicts", {})
+                    conflicts[endpoint] = sha
+                    stats["conflict"] += 1
+                else:
+                    entry = skills.setdefault(name, {"sha256": sha, "sources": [], "updated_at": _now()})
                     entry["sha256"] = sha
                     sources = entry.setdefault("sources", [])
                     if endpoint not in sources:
                         sources.append(endpoint)
                     entry["updated_at"] = _now()
-                    continue
-                dest_name = f"{name}@{endpoint}"
-                entry = skills.setdefault(name, {})
-                conflicts = entry.setdefault("conflicts", {})
-                conflicts[endpoint] = sha
-                stats["conflict"] += 1
-            else:
-                entry = skills.setdefault(name, {"sha256": sha, "sources": [], "updated_at": _now()})
-                entry["sha256"] = sha
-                sources = entry.setdefault("sources", [])
-                if endpoint not in sources:
-                    sources.append(endpoint)
-                entry["updated_at"] = _now()
-                stats["new"] += 1
-                dest_name = name
-            dst = os.path.join(COMMON_DIR, dest_name)
-            actions.append(f"collect {endpoint}:{name} -> common/{dest_name}")
-            if not args.dry_run:
-                atomic_copy(src, dst)
+                    stats["new"] += 1
+                    dest_name = name
+                dst = os.path.join(COMMON_DIR, dest_name)
+                actions.append(f"collect {endpoint}:{name} -> common/{dest_name}")
+                if not args.dry_run:
+                    atomic_copy(src, dst)
+        except OSError as e:
+            warn(f"端 {endpoint} 处理失败: {e}")
+            continue
 
     for a in actions:
         info(a)
@@ -270,8 +279,10 @@ def cmd_collect(args):
         return 0
     save_metadata(METADATA_FILE, meta)
     manifest_path = os.path.join(os.path.dirname(METADATA_FILE), "MANIFEST.md")
-    with open(manifest_path, "w", encoding="utf-8") as f:
+    tmp_path = manifest_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         f.write(render_manifest(meta))
+    os.replace(tmp_path, manifest_path)
     git_commit(REPO_DIR, f"sync: collect {stats['new']} new, {stats['updated']} updated, {stats['conflict']} conflict")
     return 0
 
@@ -289,24 +300,30 @@ def cmd_push(args):
     ) if os.path.isdir(COMMON_DIR) else []
 
     for endpoint, path in sorted(endpoints.items()):
-        os.makedirs(path, exist_ok=True)
-        remote = scan_skills(path)
-        for name in common_names:
-            src = os.path.join(COMMON_DIR, name)
-            if "@" in name:
-                continue
-            entry = skills.get(name)
-            if entry and "conflicts" in entry:
-                info(f"skip {endpoint}:{name}（存在冲突副本，请手动处理: conflicts 命令）")
-                continue
-            dst = os.path.join(path, name)
-            if remote.get(name) == dir_sha256(src):
-                stats["skipped"] += 1
-                continue
-            actions.append(f"push {name} -> {endpoint}/")
-            stats["updated"] += 1
-            if not args.dry_run:
-                atomic_copy(src, dst)
+        try:
+            os.makedirs(path, exist_ok=True)
+            remote = scan_skills(path)
+            for name in common_names:
+                src = os.path.join(COMMON_DIR, name)
+                if "@" in name:
+                    continue
+                entry = skills.get(name)
+                if entry and "conflicts" in entry:
+                    info(f"skip {endpoint}:{name}（存在冲突副本，请手动处理: conflicts 命令）")
+                    continue
+                dst = os.path.join(path, name)
+                if remote.get(name) == dir_sha256(src):
+                    stats["skipped"] += 1
+                    continue
+                if name in remote:
+                    warn(f"{endpoint}:{name} 将被 common/ 版本覆盖（端上版本不同）")
+                actions.append(f"push {name} -> {endpoint}/")
+                stats["updated"] += 1
+                if not args.dry_run:
+                    atomic_copy(src, dst)
+        except OSError as e:
+            warn(f"端 {endpoint} 处理失败: {e}")
+            continue
 
     for a in actions:
         info(a)
@@ -339,7 +356,11 @@ def render_manifest(meta):
 def cmd_status(args):
     meta = load_metadata(METADATA_FILE)
     skills = meta.get("skills", {})
-    common_count = len(os.listdir(COMMON_DIR)) if os.path.isdir(COMMON_DIR) else 0
+    common_names = sorted(
+        n for n in os.listdir(COMMON_DIR)
+        if is_skill_dir(os.path.join(COMMON_DIR, n)) and "@" not in n
+    ) if os.path.isdir(COMMON_DIR) else []
+    common_count = len(common_names)
     info(f"中心仓库: {common_count} 技能, {sum(1 for e in skills.values() if 'conflicts' in e)} 冲突")
     endpoints = ENDPOINTS if parse_only(args) is None else {n: ENDPOINTS[n] for n in parse_only(args)}
     for endpoint, path in sorted(endpoints.items()):
@@ -376,61 +397,63 @@ def cmd_selftest(args):
     """在临时目录模拟完整流程：collect → push → 冲突 → 幂等。"""
     import tempfile as _tf
     base = _tf.mkdtemp(prefix="skill-sync-selftest-")
-    repo = os.path.join(base, "repo")
-    common = os.path.join(repo, "common")
-    os.makedirs(common)
-    endpoints = {
-        "alpha": os.path.join(base, "alpha"),
-        "beta": os.path.join(base, "beta"),
-        "gamma": os.path.join(base, "gamma"),
-    }
-    # alpha 有 foo, beta 有 foo(不同) + bar
-    _mk_skill(endpoints["alpha"], "foo", extra="v1")
-    _mk_skill(endpoints["beta"], "foo", extra="v2-different")
-    _mk_skill(endpoints["beta"], "bar", extra="unique")
-    # 干扰项：zip、无 SKILL.md、隐藏目录
-    os.makedirs(os.path.join(endpoints["alpha"], "junk.zip"))
-    os.makedirs(os.path.join(endpoints["alpha"], "plain"))
-    os.makedirs(os.path.join(endpoints["alpha"], ".hidden"))
+    try:
+        repo = os.path.join(base, "repo")
+        common = os.path.join(repo, "common")
+        os.makedirs(common)
+        endpoints = {
+            "alpha": os.path.join(base, "alpha"),
+            "beta": os.path.join(base, "beta"),
+            "gamma": os.path.join(base, "gamma"),
+        }
+        # alpha 有 foo, beta 有 foo(不同) + bar
+        _mk_skill(endpoints["alpha"], "foo", extra="v1")
+        _mk_skill(endpoints["beta"], "foo", extra="v2-different")
+        _mk_skill(endpoints["beta"], "bar", extra="unique")
+        # 干扰项：zip、无 SKILL.md、隐藏目录
+        os.makedirs(os.path.join(endpoints["alpha"], "junk.zip"))
+        os.makedirs(os.path.join(endpoints["alpha"], "plain"))
+        os.makedirs(os.path.join(endpoints["alpha"], ".hidden"))
 
-    ns = argparse.Namespace(only=None, dry_run=False)
-    with _patched(repo, common, endpoints):
-        assert sync.cmd_collect(ns) == 0, "collect 失败"
-        meta = sync.load_metadata(os.path.join(repo, "metadata.json"))
-        assert "foo" in meta["skills"], "foo 未入清单"
-        assert "bar" in meta["skills"], "bar 未入清单"
-        assert "beta" in meta["skills"]["foo"]["conflicts"], "foo 冲突未记录"
-        assert os.path.isdir(os.path.join(common, "foo@beta")), "冲突副本缺失"
-        assert not os.path.exists(os.path.join(common, "junk.zip")), "zip 不应入仓库"
-        assert not os.path.exists(os.path.join(common, "plain")), "无 SKILL.md 不应入仓库"
-        # 同步到空端 gamma（push 必须真正创建并安装技能）
-        target = endpoints["gamma"]
-        assert sync.cmd_push(ns) == 0, "push 失败"
-        # beta 原有内容保持不变（对 beta 而言 push 只做跳过）
-        assert os.path.isfile(os.path.join(endpoints["beta"], "bar", "SKILL.md")), "beta/bar 应保留"
-        assert os.path.isfile(os.path.join(endpoints["beta"], "foo", "SKILL.md")), "beta/foo 应保留"
-        with open(os.path.join(endpoints["beta"], "foo", "SKILL.md")) as f:
-            assert "v2-different" in f.read(), "beta/foo 内容不应被覆盖"
-        # gamma 收到无冲突的 bar，内容与 common/bar 一致（真实安装验证）
-        assert os.path.isfile(os.path.join(target, "bar", "SKILL.md")), "bar 未安装到 gamma"
-        with open(os.path.join(common, "bar", "SKILL.md")) as f:
-            common_bar = f.read()
-        with open(os.path.join(target, "bar", "SKILL.md")) as f:
-            assert f.read() == common_bar, "gamma/bar 内容应与 common/bar 一致"
-        # foo 带冲突标记，按设计不向任何端分发
-        assert not os.path.exists(os.path.join(target, "foo")), "冲突标记技能不应分发到 gamma"
-        assert not os.path.exists(os.path.join(target, "foo@beta")), "冲突副本不应推送"
-        assert not os.path.exists(os.path.join(target, "junk.zip")), "zip 不应推送"
-        # 幂等
-        before = dict(sync.scan_skills(target))
-        sync.cmd_push(ns)
-        after = dict(sync.scan_skills(target))
-        assert before == after, "第二次 push 不应改变内容"
+        ns = argparse.Namespace(only=None, dry_run=False)
+        with _patched(repo, common, endpoints):
+            assert sync.cmd_collect(ns) == 0, "collect 失败"
+            meta = sync.load_metadata(os.path.join(repo, "metadata.json"))
+            assert "foo" in meta["skills"], "foo 未入清单"
+            assert "bar" in meta["skills"], "bar 未入清单"
+            assert "beta" in meta["skills"]["foo"]["conflicts"], "foo 冲突未记录"
+            assert os.path.isdir(os.path.join(common, "foo@beta")), "冲突副本缺失"
+            assert not os.path.exists(os.path.join(common, "junk.zip")), "zip 不应入仓库"
+            assert not os.path.exists(os.path.join(common, "plain")), "无 SKILL.md 不应入仓库"
+            # 同步到空端 gamma（push 必须真正创建并安装技能）
+            target = endpoints["gamma"]
+            assert sync.cmd_push(ns) == 0, "push 失败"
+            # beta 原有内容保持不变（对 beta 而言 push 只做跳过）
+            assert os.path.isfile(os.path.join(endpoints["beta"], "bar", "SKILL.md")), "beta/bar 应保留"
+            assert os.path.isfile(os.path.join(endpoints["beta"], "foo", "SKILL.md")), "beta/foo 应保留"
+            with open(os.path.join(endpoints["beta"], "foo", "SKILL.md")) as f:
+                assert "v2-different" in f.read(), "beta/foo 内容不应被覆盖"
+            # gamma 收到无冲突的 bar，内容与 common/bar 一致（真实安装验证）
+            assert os.path.isfile(os.path.join(target, "bar", "SKILL.md")), "bar 未安装到 gamma"
+            with open(os.path.join(common, "bar", "SKILL.md")) as f:
+                common_bar = f.read()
+            with open(os.path.join(target, "bar", "SKILL.md")) as f:
+                assert f.read() == common_bar, "gamma/bar 内容应与 common/bar 一致"
+            # foo 带冲突标记，按设计不向任何端分发
+            assert not os.path.exists(os.path.join(target, "foo")), "冲突标记技能不应分发到 gamma"
+            assert not os.path.exists(os.path.join(target, "foo@beta")), "冲突副本不应推送"
+            assert not os.path.exists(os.path.join(target, "junk.zip")), "zip 不应推送"
+            # 幂等
+            before = dict(sync.scan_skills(target))
+            sync.cmd_push(ns)
+            after = dict(sync.scan_skills(target))
+            assert before == after, "第二次 push 不应改变内容"
 
-    import shutil as _sh
-    _sh.rmtree(base, ignore_errors=True)
-    info("selftest 通过: collect/push/冲突/幂等 全部正确")
-    return 0
+        info("selftest 通过: collect/push/冲突/幂等 全部正确")
+        return 0
+    finally:
+        import shutil as _sh
+        _sh.rmtree(base, ignore_errors=True)
 
 
 def _mk_skill(root, name, extra="content"):
