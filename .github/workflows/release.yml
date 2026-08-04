@@ -1,0 +1,88 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            windowed: --windowed
+            asset_name: skill-sync-macos
+          - os: ubuntu-latest
+            windowed: ""
+            asset_name: skill-sync-linux
+          - os: windows-latest
+            windowed: --windowed
+            asset_name: skill-sync-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装 PyInstaller
+        run: pip install pyinstaller
+
+      - name: 注入版本号
+        shell: bash
+        run: echo "${GITHUB_REF_NAME#v}" > VERSION.txt
+
+      - name: PyInstaller 打包
+        shell: bash
+        run: |
+          # --add-data 分隔符：Windows 用 ';'，其他平台用 ':'（os.pathsep）
+          SEP=':'
+          if [ "${{ runner.os }}" = "Windows" ]; then SEP=';'; fi
+          pyinstaller sync.py --name skill-sync --onefile ${{ matrix.windowed }} --add-data "VERSION.txt${SEP}." --clean
+
+      - name: 冒烟测试
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            BIN=dist/skill-sync.app/Contents/MacOS/skill-sync
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            BIN=dist/skill-sync.exe
+          else
+            BIN=dist/skill-sync
+          fi
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            # windowed exe 无控制台输出且 GUI 子系统进程在 bash 中不等待，
+            # 用 PowerShell 同步等待并取退出码
+            powershell -NoProfile -Command "& ./dist/skill-sync.exe --version; exit \$LASTEXITCODE" || exit 1
+            powershell -NoProfile -Command "& ./dist/skill-sync.exe status; exit \$LASTEXITCODE" || exit 1
+          else
+            "$BIN" --version | grep -q "skill-sync ${GITHUB_REF_NAME#v}" || exit 1
+            "$BIN" status || exit 1
+          fi
+
+      - name: macOS 产物打 zip
+        if: runner.os == 'macOS'
+        shell: bash
+        run: ditto -c -k --keepParent dist/skill-sync.app "dist/${asset_name}-${GITHUB_REF_NAME}.zip"
+
+      - name: 重命名 Windows 产物
+        if: runner.os == 'Windows'
+        shell: bash
+        run: mv "dist/skill-sync.exe" "dist/${asset_name}-${GITHUB_REF_NAME}.exe"
+
+      - name: 重命名 Linux 产物
+        if: runner.os == 'Linux'
+        shell: bash
+        run: mv "dist/skill-sync" "dist/${asset_name}-${GITHUB_REF_NAME}"
+
+      - name: 上传 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/${{ matrix.asset_name }}-${{ github.ref_name }}*
+          fail_on_unmatched_files: true

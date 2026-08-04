@@ -1,2 +1,6 @@
 .superpowers/
 __pycache__/
+build/
+dist/
+*.spec
+VERSION.txt
