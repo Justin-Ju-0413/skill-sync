@@ -629,6 +629,21 @@ class TestServe(unittest.TestCase):
         finally:
             s.close()
 
+    def test_serve_open_port_in_use_opens_browser(self):
+        from unittest.mock import patch
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        port = s.getsockname()[1]
+        try:
+            with patch("sync.webbrowser") as wb:
+                args = argparse.Namespace(port=port, host="127.0.0.1", open=True)
+                self.assertEqual(sync.cmd_serve(args), 0)
+            wb.open.assert_called_once()
+        finally:
+            s.close()
+
 
 class TestPageHTML(unittest.TestCase):
     def test_page_contains_all_modules(self):
@@ -675,6 +690,67 @@ class TestVersion(unittest.TestCase):
         from unittest.mock import patch
         with patch.object(sys, "_MEIPASS", "/nonexistent", create=True):
             self.assertEqual(sync._read_version(), sync.__version__)
+
+
+class TestWindowed(unittest.TestCase):
+    def test_is_windowed_true(self):
+        from unittest.mock import patch
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "stderr", None):
+            self.assertTrue(sync._is_windowed())
+
+    def test_is_windowed_false_when_stderr_valid(self):
+        from unittest.mock import patch
+        with patch.object(sys, "frozen", True, create=True):
+            self.assertFalse(sync._is_windowed())
+
+    def test_info_writes_serve_log_when_windowed(self):
+        from unittest.mock import patch
+        tmp = tempfile.mkdtemp()
+        try:
+            with patch.object(sys, "frozen", True, create=True), \
+                 patch.object(sys, "stderr", None), \
+                 patch.multiple("sync", REPO_DIR=tmp):
+                sync.info("hello windowed")
+            with open(os.path.join(tmp, "serve.log"), encoding="utf-8") as f:
+                self.assertIn("hello windowed", f.read())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_info_no_log_when_not_windowed(self):
+        from unittest.mock import patch
+        tmp = tempfile.mkdtemp()
+        try:
+            with patch.multiple("sync", REPO_DIR=tmp), patch("sync._safe_print") as sp:
+                sync.info("normal")
+            sp.assert_called_once()
+            self.assertFalse(os.path.exists(os.path.join(tmp, "serve.log")))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestOneClick(unittest.TestCase):
+    def test_no_args_runs_serve_with_open(self):
+        from unittest.mock import patch
+        calls = []
+
+        def fake_serve(args):
+            calls.append(args)
+            return 0
+
+        with patch.object(sys, "argv", ["sync.py"]), patch("sync.cmd_serve", side_effect=fake_serve):
+            code = sync.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].open)
+        self.assertEqual(calls[0].command, "serve")
+
+    def test_version_flag_prints(self):
+        from unittest.mock import patch
+        with patch.object(sys, "argv", ["sync.py", "--version"]), patch("sync.info") as inf:
+            code = sync.main()
+        self.assertEqual(code, 0)
+        inf.assert_called_once()
+        self.assertIn("skill-sync", inf.call_args[0][0])
 
 
 if __name__ == "__main__":

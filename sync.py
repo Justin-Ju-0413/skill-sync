@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import webbrowser
 
 __version__ = "0.1.0"
 
@@ -57,12 +58,37 @@ sys.modules.setdefault("sync", sys.modules[__name__])
 import sync  # noqa: F811 — 自身以 "sync" 名注册后绑定，供 cmd_selftest 引用
 
 
+def _is_windowed():
+    """PyInstaller --windowed 态：frozen 且 stderr 不可见。"""
+    return getattr(sys, "frozen", False) and sys.stderr is None
+
+
+def _safe_print(msg, out):
+    try:
+        print(msg, file=out)
+    except (AttributeError, OSError, ValueError):
+        pass
+
+
+def _write_log(msg):
+    if not _is_windowed():
+        return
+    try:
+        with open(os.path.join(REPO_DIR, "serve.log"), "a", encoding="utf-8") as f:
+            f.write(msg + "\n")
+    except OSError:
+        pass
+
+
 def warn(msg):
-    print(f"\033[33mWARN: {msg}\033[0m", file=sys.stderr)
+    text = f"\033[33mWARN: {msg}\033[0m"
+    _safe_print(text, sys.stderr)
+    _write_log(text)
 
 
 def info(msg):
-    print(msg)
+    _safe_print(msg, sys.stdout)
+    _write_log(msg)
 
 
 def is_skill_dir(path):
@@ -190,12 +216,20 @@ def compare_skills(remote, manifest):
 
 
 def main():
+    if len(sys.argv) == 1:
+        return cmd_serve(argparse.Namespace(
+            command="serve", only=None, dry_run=False,
+            port=None, host=None, open=True))
+    if "--version" in sys.argv[1:]:
+        info(f"skill-sync {_read_version()}")
+        return 0
     parser = argparse.ArgumentParser(description="skill-sync 跨 agent 技能同步")
     parser.add_argument("command", choices=["collect", "push", "status", "conflicts", "selftest", "serve"])
     parser.add_argument("--only", help="逗号分隔的端名，如 opencode,codex")
     parser.add_argument("--dry-run", action="store_true", help="只打印将要执行的操作")
     parser.add_argument("--port", type=int, help="serve 端口（默认 8765）")
     parser.add_argument("--host", help="serve 监听地址（默认 127.0.0.1）")
+    parser.add_argument("--open", action="store_true", help="serve 启动后自动打开浏览器")
     args = parser.parse_args()
     if args.command == "selftest":
         from sync import cmd_selftest
@@ -789,15 +823,21 @@ def cmd_serve(args):
     port = getattr(args, "port", None)
     if port is None:
         port = 8765
+    open_browser = getattr(args, "open", False)
     global _serve_httpd
     try:
         httpd = http.server.ThreadingHTTPServer((host, port), _DashboardHandler)
     except OSError as e:
-        print(f"error: 启动失败（{e}）——端口 {port} 可能被占用，试试 --port 8766", file=sys.stderr)
+        if open_browser:
+            webbrowser.open(f"http://127.0.0.1:{port}")
+            return 0
+        warn(f"启动失败（{e}）——端口 {port} 可能被占用，试试 --port 8766")
         return 1
     _serve_httpd = httpd
     info(f"仪表盘: http://{host}:{httpd.server_address[1]}")
     info("Ctrl+C 退出")
+    if open_browser:
+        webbrowser.open(f"http://127.0.0.1:{httpd.server_address[1]}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
