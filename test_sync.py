@@ -425,5 +425,113 @@ class TestSelftest(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
+class TestBuildState(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.common = os.path.join(self.repo, "common")
+        os.makedirs(self.common)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def setup_env(self, endpoints, meta=None):
+        from unittest.mock import patch
+        self.ep = endpoints
+        if meta is not None:
+            sync.save_metadata(os.path.join(self.repo, "meta.json"), meta)
+        return patch.multiple("sync", COMMON_DIR=self.common,
+                              METADATA_FILE=os.path.join(self.repo, "meta.json"),
+                              ENDPOINTS=self.ep)
+
+    def test_state_structure(self):
+        make_skill(self.common, "foo")
+        d = os.path.join(self.tmp, "opencode")
+        make_skill(d, "foo")
+        with self.setup_env({"opencode": d}):
+            state = sync.build_state()
+        self.assertEqual(state["summary"]["total_skills"], 1)
+        self.assertEqual(state["summary"]["conflict_count"], 0)
+        self.assertEqual(state["summary"]["endpoint_count"], 1)
+        self.assertIn("generated_at", state)
+        self.assertEqual(len(state["skills"]), 1)
+        self.assertEqual(state["skills"][0]["name"], "foo")
+        self.assertEqual(state["skills"][0]["endpoint_state"]["opencode"], "same")
+        self.assertEqual(state["endpoints"]["opencode"]["diff"]["same"], 1)
+
+    def test_state_diff_classification(self):
+        # common: foo(same), bar(different), baz(missing); endpoint extra: qux
+        make_skill(self.common, "foo", extra="v1")
+        make_skill(self.common, "bar", extra="v1")
+        make_skill(self.common, "baz", extra="v1")
+        d = os.path.join(self.tmp, "ep")
+        make_skill(d, "foo", extra="v1")
+        make_skill(d, "bar", extra="v2-different")
+        make_skill(d, "qux", extra="local-only")
+        with self.setup_env({"ep": d}):
+            state = sync.build_state()
+        diff = state["endpoints"]["ep"]["diff"]
+        self.assertEqual(diff["same"], 1)          # foo
+        self.assertEqual(diff["different"], 1)     # bar
+        self.assertEqual(diff["missing"], 1)       # baz
+        self.assertEqual(diff["extra"], 1)         # qux
+        by_name = {s["name"]: s for s in state["skills"]}
+        self.assertEqual(by_name["foo"]["endpoint_state"]["ep"], "same")
+        self.assertEqual(by_name["bar"]["endpoint_state"]["ep"], "different")
+        self.assertEqual(by_name["baz"]["endpoint_state"]["ep"], "missing")
+
+    def test_state_conflict_entry(self):
+        make_skill(self.common, "pdf")
+        make_skill(self.common, "pdf@opencode")
+        meta = {"version": 1, "skills": {"pdf": {
+            "sha256": "ab" * 32, "sources": ["codex"], "updated_at": "t",
+            "conflicts": {"opencode": "cd" * 32}}}}
+        d = os.path.join(self.tmp, "opencode")
+        make_skill(d, "pdf")
+        with self.setup_env({"opencode": d}, meta=meta):
+            state = sync.build_state()
+        self.assertEqual(state["summary"]["conflict_count"], 1)
+        c = state["conflicts"][0]
+        self.assertEqual(c["name"], "pdf")
+        self.assertEqual(c["endpoint"], "opencode")
+        self.assertEqual(c["versions"], ["common/pdf", "common/pdf@opencode"])
+        self.assertEqual(c["sha256"], ["ab" * 32, "cd" * 32])
+
+    def test_state_missing_endpoint(self):
+        make_skill(self.common, "foo")
+        with self.setup_env({"ghost": os.path.join(self.tmp, "nope")}):
+            state = sync.build_state()
+        self.assertFalse(state["endpoints"]["ghost"]["exists"])
+        self.assertEqual(state["endpoints"]["ghost"]["count"], 0)
+        self.assertEqual(state["endpoints"]["ghost"]["diff"],
+                         {"missing": 1, "same": 0, "different": 0, "extra": 0})
+
+    def test_state_corrupt_metadata(self):
+        make_skill(self.common, "foo")
+        with open(os.path.join(self.repo, "meta.json"), "w") as f:
+            f.write("{broken")
+        d = os.path.join(self.tmp, "ep")
+        make_skill(d, "foo")
+        with self.setup_env({"ep": d}):
+            state = sync.build_state()
+        self.assertEqual(state["summary"]["total_skills"], 1)
+        self.assertEqual(state["summary"]["conflict_count"], 0)
+        self.assertEqual(state["skills"][0]["sha8"], "")  # 无清单条目时校验和为空
+
+    def test_state_sha8_and_sources(self):
+        make_skill(self.common, "foo")
+        d = os.path.join(self.tmp, "ep")
+        make_skill(d, "foo")
+        meta = {"version": 1, "skills": {"foo": {
+            "sha256": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+            "sources": ["ep"], "updated_at": "2026-08-04T00:00:00+00:00"}}}
+        with self.setup_env({"ep": d}, meta=meta):
+            state = sync.build_state()
+        s = state["skills"][0]
+        self.assertEqual(s["sha8"], "a1b2c3d4")
+        self.assertEqual(s["sources"], ["ep"])
+        self.assertEqual(s["updated_at"], "2026-08-04T00:00:00+00:00")
+
+
 if __name__ == "__main__":
     unittest.main()

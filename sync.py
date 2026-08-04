@@ -393,6 +393,87 @@ def _now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
+def build_state():
+    """聚合 /api/state JSON：metadata 快照 + 四端实时扫描 + diff 分类。
+
+    common/ 中每个技能（含 SKILL.md、非隐藏、非 .zip、无 @ 后缀）为一行；
+    每端 diff 分 missing/same/different/extra 四类；端独有技能只计入 extra。
+    """
+    meta = load_metadata(METADATA_FILE)
+    skills_meta = meta.get("skills", {})
+    common_names = sorted(
+        n for n in os.listdir(COMMON_DIR)
+        if is_skill_dir(os.path.join(COMMON_DIR, n)) and "@" not in n
+    ) if os.path.isdir(COMMON_DIR) else []
+    common_sha = {}
+    for name in common_names:
+        try:
+            common_sha[name] = dir_sha256(os.path.join(COMMON_DIR, name))
+        except OSError:
+            common_sha[name] = None
+
+    skills = []
+    for name in common_names:
+        entry = skills_meta.get(name, {})
+        sha = entry.get("sha256", "")
+        skills.append({
+            "name": name,
+            "sha256": sha,
+            "sha8": sha[:8],
+            "sources": entry.get("sources", []),
+            "updated_at": entry.get("updated_at", ""),
+            "conflicts": entry.get("conflicts", {}),
+            "endpoint_state": {},
+        })
+
+    endpoints = {}
+    for endpoint, path in sorted(ENDPOINTS.items()):
+        exists = os.path.isdir(path)
+        remote = scan_skills(path) if exists else {}
+        diff = {"missing": 0, "same": 0, "different": 0, "extra": 0}
+        for name in common_names:
+            state = "missing"
+            if name in remote:
+                state = "same" if remote[name] == common_sha.get(name) else "different"
+            diff[state] += 1
+        for name in remote:
+            if name not in common_sha:
+                diff["extra"] += 1
+        endpoints[endpoint] = {"path": path, "exists": exists, "count": len(remote), "diff": diff}
+        for name in common_names:
+            for s in skills:
+                if s["name"] == name:
+                    s["endpoint_state"][endpoint] = (
+                        "same" if name in remote and remote[name] == common_sha.get(name)
+                        else "different" if name in remote else "missing"
+                    )
+                    break
+
+    conflicts = []
+    for name in sorted(skills_meta):
+        entry = skills_meta[name]
+        cfl = entry.get("conflicts", {})
+        if cfl:
+            conflicts.append({
+                "name": name,
+                "versions": ["common/" + name] + ["common/%s@%s" % (name, ep) for ep in cfl],
+                "sha256": [entry.get("sha256", "")] + list(cfl.values()),
+                "endpoint": next(iter(cfl)),
+            })
+
+    return {
+        "generated_at": _now(),
+        "summary": {
+            "total_skills": len(common_names),
+            "conflict_count": len(conflicts),
+            "endpoint_count": len(ENDPOINTS),
+        },
+        "endpoints": endpoints,
+        "skills": skills,
+        "conflicts": conflicts,
+    }
+
+
 def cmd_selftest(args):
     """在临时目录模拟完整流程：collect → push → 冲突 → 幂等。"""
     import tempfile as _tf
