@@ -212,6 +212,29 @@ class TestCollect(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "meta.json")))
         self.assertEqual(os.listdir(self.common), [])
 
+    def test_collect_writes_manifest(self):
+        d = self.make_remote("qux")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=False))
+        self.assertEqual(code, 0)
+        manifest = os.path.join(self.repo, "MANIFEST.md")
+        self.assertTrue(os.path.isfile(manifest))
+        with open(manifest, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("# Skill Manifest", content)
+        self.assertIn("| qux |", content)
+
+    def test_collect_dry_run_no_manifest(self):
+        d = self.make_remote("quux")
+        from unittest.mock import patch
+        with patch("sync.ENDPOINTS", {"test": d}), patch("sync.METADATA_FILE", os.path.join(self.repo, "meta.json")), \
+             patch("sync.COMMON_DIR", self.common), patch("sync.git_commit", return_value=True):
+            code = sync.cmd_collect(argparse.Namespace(only=None, dry_run=True))
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "MANIFEST.md")))
+
 
 class TestPush(unittest.TestCase):
     def setUp(self):

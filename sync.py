@@ -269,6 +269,9 @@ def cmd_collect(args):
     if args.dry_run:
         return 0
     save_metadata(METADATA_FILE, meta)
+    manifest_path = os.path.join(os.path.dirname(METADATA_FILE), "MANIFEST.md")
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        f.write(render_manifest(meta))
     git_commit(REPO_DIR, f"sync: collect {stats['new']} new, {stats['updated']} updated, {stats['conflict']} conflict")
     return 0
 
