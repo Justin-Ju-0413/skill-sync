@@ -38,7 +38,7 @@
   - `def _read_version() -> str` — 读 `VERSION.txt`（strip 后非空则返回），否则返回 `__version__`
   - `REPO_DIR` 改为 `_resolve_repo_dir()` 的返回值
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test_sync.py` 的 `if __name__ == "__main__":` 之前追加：
 
@@ -83,12 +83,12 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync -v 2>&1 | tail -8`
 Expected: FAIL（`AttributeError: module 'sync' has no attribute '_resolve_repo_dir'`）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 将 `sync.py` 17-19 行改为：
 
@@ -126,12 +126,12 @@ def _read_version():
     return __version__
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync -v 2>&1 | tail -5`
 Expected: `OK`（50 + 5 = 55）
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 cd ~/skill-sync && git add sync.py test_sync.py && git commit -m "feat: REPO_DIR 打包适配与版本号解析"
@@ -155,7 +155,7 @@ cd ~/skill-sync && git add sync.py test_sync.py && git commit -m "feat: REPO_DIR
   - `main()` 一键模式与 `--version` 短路；argparse 增加 `--open`
   - `cmd_serve(args)` 支持 `args.open`（getattr 默认 False，兼容既有测试）
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `test_sync.py` 的 `if __name__ == "__main__":` 之前追加：
 
@@ -244,12 +244,12 @@ if __name__ == "__main__":
             s.close()
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync -v 2>&1 | tail -8`
 Expected: FAIL（`AttributeError: module 'sync' has no attribute '_is_windowed'`）
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 在 `sync.py` 顶部 import 区（`import sys` 之后）追加：
 
@@ -357,12 +357,12 @@ def cmd_serve(args):
     return 0
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync -v 2>&1 | tail -5`
 Expected: `OK`（55 + 7 = 62）
 
-- [ ] **Step 5: CLI 冒烟测试**
+- [x] **Step 5: CLI 冒烟测试**
 
 Run:
 ```bash
@@ -370,7 +370,7 @@ cd ~/skill-sync && python3 sync.py --version && python3 sync.py --help 2>&1 | gr
 ```
 Expected: 输出 `skill-sync 0.1.0`；`--help` 含 `--open`
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 cd ~/skill-sync && git add sync.py test_sync.py && git commit -m "feat: 一键模式、serve --open 与窗口化日志"
@@ -388,7 +388,7 @@ cd ~/skill-sync && git add sync.py test_sync.py && git commit -m "feat: 一键�
 - Consumes: Task 1 的 `VERSION.txt` 注入约定与 `_read_version()`；Task 2 的 `--open`/`--version`/窗口化日志
 - Produces: 打 tag `v*` → 三平台构建产物 → draft GitHub Release（三资产）
 
-- [ ] **Step 1: 更新 .gitignore**
+- [x] **Step 1: 更新 .gitignore**
 
 追加到 `.gitignore`：
 
@@ -399,7 +399,7 @@ dist/
 VERSION.txt
 ```
 
-- [ ] **Step 2: 写 workflow**
+- [x] **Step 2: 写 workflow**
 
 创建 `.github/workflows/release.yml`：
 
@@ -496,7 +496,7 @@ jobs:
   Windows `--windowed` exe 无控制台输出（`sys.stdout is None`），只验证退出码
 - `draft: true`：构建完成后需维护者在 Releases 页手动点发布
 
-- [ ] **Step 3: YAML 语法校验**
+- [x] **Step 3: YAML 语法校验**
 
 Run: `cd ~/skill-sync && python3 - <<'EOF'
 text = open(".github/workflows/release.yml").read()
@@ -506,7 +506,7 @@ print("粗校验通过")
 EOF`
 Expected: 无异常输出（无 pyyaml 依赖，仅做配对粗校验）
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 cd ~/skill-sync && git add .github/workflows/release.yml .gitignore && git commit -m "feat: GitHub Actions 三平台自动构建发布流水线"
@@ -523,7 +523,7 @@ cd ~/skill-sync && git add .github/workflows/release.yml .gitignore && git commi
 - Consumes: Task 1-3 全部
 - Produces: README「下载与安装」「维护者发布指南」章节；本地真实验收产物
 
-- [ ] **Step 1: 更新 README**
+- [x] **Step 1: 更新 README**
 
 在 `## 使用` 章节之后插入「下载与安装」：
 
@@ -570,7 +570,7 @@ pyinstaller sync.py --name skill-sync --onefile --windowed --add-data "VERSION.t
 ```
 ```
 
-- [ ] **Step 2: 本地 macOS 打包验收**
+- [x] **Step 2: 本地 macOS 打包验收**
 
 Run（先停掉可能残留的 serve 进程）:
 ```bash
@@ -581,7 +581,7 @@ python3 -m PyInstaller sync.py --name skill-sync --onefile --windowed --add-data
 ```
 Expected: PyInstaller 输出 `completed successfully`，生成 `dist/skill-sync.app`
 
-- [ ] **Step 3: 打包产物冒烟测试**
+- [x] **Step 3: 打包产物冒烟测试**
 
 Run:
 ```bash
@@ -590,7 +590,7 @@ dist/skill-sync.app/Contents/MacOS/skill-sync status; echo "exit=$?"
 ```
 Expected: 输出 `skill-sync 0.1.0`；status 正常打印四端状态且 `exit=0`
 
-- [ ] **Step 4: 双击验收（人工）**
+- [x] **Step 4: 双击验收（人工）**
 
 Run: `cd ~/skill-sync && open dist/skill-sync.app`
 
@@ -600,7 +600,7 @@ Run: `cd ~/skill-sync && open dist/skill-sync.app`
 3. 再次双击 `skill-sync.app` → 浏览器直接打开既有实例（无报错）
 4. 活动监视器强制退出进程
 
-- [ ] **Step 5: 清理构建产物**
+- [x] **Step 5: 清理构建产物**
 
 Run:
 ```bash
@@ -608,7 +608,7 @@ cd ~/skill-sync && rm -rf build dist skill-sync.spec VERSION.txt
 ```
 Expected: 工作树干净（`git status` 无变化；VERSION.txt 已被 .gitignore 忽略）
 
-- [ ] **Step 6: 全量测试与提交**
+- [x] **Step 6: 全量测试与提交**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync 2>&1 | grep -E "Ran|OK|FAILED" && python3 sync.py selftest 2>&1 | tail -1`
 Expected: `OK`（62 测试）；`selftest 通过: collect/push/冲突/幂等 全部正确`
@@ -623,17 +623,17 @@ cd ~/skill-sync && git add README.md && git commit -m "docs: 下载安装与维�
 
 **Files:** 无新增（验证既有产物）
 
-- [ ] **Step 1: 全量测试**
+- [x] **Step 1: 全量测试**
 
 Run: `cd ~/skill-sync && python3 -m unittest test_sync -v 2>&1 | tail -3`
 Expected: `OK`（62 测试）
 
-- [ ] **Step 2: 工具自检**
+- [x] **Step 2: 工具自检**
 
 Run: `cd ~/skill-sync && python3 sync.py selftest`
 Expected: `selftest 通过: collect/push/冲突/幂等 全部正确`
 
-- [ ] **Step 3: 开发态冒烟**
+- [x] **Step 3: 开发态冒烟**
 
 Run:
 ```bash
@@ -641,12 +641,12 @@ cd ~/skill-sync && python3 sync.py --version && python3 sync.py status | head -3
 ```
 Expected: `skill-sync 0.1.0`；status 正常输出
 
-- [ ] **Step 4: 提交确认**
+- [x] **Step 4: 提交确认**
 
 Run: `cd ~/skill-sync && git log --oneline | head -8`
 Expected: 包含本计划的 4 个功能提交（REPO_DIR 适配 / 一键模式 / Actions 流水线 / README）
 
-- [ ] **Step 5: 推送与发布（需用户确认）**
+- [x] **Step 5: 推送与发布（需用户确认）**
 
 ```bash
 cd ~/skill-sync && git push origin master && git tag v0.1.0 && git push origin v0.1.0
