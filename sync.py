@@ -628,8 +628,13 @@ PAGE_HTML = """<!DOCTYPE html>
 <script>
 let STATE = null;
 
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function epBadges(sources) {
-  return (sources || []).map(s => `<span class="badge b-${s}">${s}</span>`).join("");
+  return (sources || []).map(s => `<span class="badge b-${esc(s)}">${esc(s)}</span>`).join("");
 }
 
 function card(label, num, cls) {
@@ -661,7 +666,7 @@ function renderChart(s) {
     el.style.display = "none";
     fb.style.display = "block";
     fb.innerHTML = labels.map((k, i) =>
-      `<div class="ep-row"><span class="ep-name">${k}</span>
+      `<div class="ep-row"><span class="ep-name">${esc(k)}</span>
        <div class="ep-bar"><div style="width:${Math.max(2, counts[i] / Math.max.apply(null, counts) * 100)}%;background:#2f6fed"></div></div>
        <span class="ep-count">${counts[i]} 技能</span></div>`).join("");
     return;
@@ -678,8 +683,8 @@ function renderConflicts(s) {
   if (!s.conflicts.length) { box.innerHTML = '<span class="ok">无冲突</span>'; return; }
   box.innerHTML = s.conflicts.map(c => {
     const rows = c.versions.map((v, i) =>
-      `<div class="code">${v} · ${c.sha256[i].slice(0, 8)}</div>`).join("");
-    return `<div class="conflict-item"><span class="name">${c.name}</span> — 来自 ${c.endpoint}
+      `<div class="code">${esc(v)} · ${c.sha256[i].slice(0, 8)}</div>`).join("");
+    return `<div class="conflict-item"><span class="name">${esc(c.name)}</span> — 来自 ${esc(c.endpoint)}
       <div style="margin-top:6px;">${rows}</div></div>`;
   }).join("");
 }
@@ -693,7 +698,7 @@ function renderEndpointDiff(s) {
     const seg = (n, cls) => n ? `<div class="seg-${cls}" style="width:${pct(n)}%" title="${cls}:${n}"></div>` : "";
     const pathInfo = e.exists ? `${e.count} 技能` : `<span class="missing-path">路径不存在</span>`;
     return `<div class="ep-row">
-      <span class="ep-name">${name}</span>
+      <span class="ep-name">${esc(name)}</span>
       <div class="ep-bar">${seg(d.same, "same")}${seg(d.different, "different")}${seg(d.missing, "missing")}${seg(d.extra, "extra")}</div>
       <span class="ep-count">${pathInfo} · 一致${d.same} 不同${d.different} 缺失${d.missing} 独有${d.extra}</span>
     </div>`;
@@ -702,7 +707,7 @@ function renderEndpointDiff(s) {
 
 function stateTag(state) {
   const map = { same: "一致", different: "不同", missing: "缺失", extra: "独有" };
-  return `<span class="state-tag st-${state}">${map[state] || state}</span>`;
+  return `<span class="state-tag st-${esc(state)}">${map[state] || esc(state)}</span>`;
 }
 
 function renderTable() {
@@ -717,10 +722,10 @@ function renderTable() {
     .filter(s => !st || Object.values(s.endpoint_state).includes(st))
     .map(s => {
       const sts = Object.entries(s.endpoint_state).map(([ep, v]) =>
-        `<span class="state-tag st-${v}">${ep}:${v}</span>`).join(" ");
+        `<span class="state-tag st-${v}">${esc(ep)}:${esc(v)}</span>`).join(" ");
       const conflict = Object.keys(s.conflicts || {}).length ? "冲突" : "—";
       return `<tr class="${conflict === "冲突" ? "conflict-row" : ""}">
-        <td>${s.name}</td>
+        <td>${esc(s.name)}</td>
         <td>${epBadges(s.sources)}</td>
         <td class="code">${s.sha8}</td>
         <td>${(s.updated_at || "").replace("T", " ").slice(0, 19)}</td>
@@ -742,7 +747,7 @@ function load() {
     renderTable();
   }).catch(e => {
     document.getElementById("cards").innerHTML =
-      `<div class="card red"><div class="num">!</div><div class="lbl">加载失败: ${e}</div></div>`;
+      `<div class="card red"><div class="num">!</div><div class="lbl">加载失败: ${esc(e)}</div></div>`;
   });
 }
 
