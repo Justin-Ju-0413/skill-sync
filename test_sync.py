@@ -641,5 +641,41 @@ class TestPageHTML(unittest.TestCase):
         self.assertNotIn("占位页", sync.PAGE_HTML)
 
 
+class TestRepoDir(unittest.TestCase):
+    def setUp(self):
+        os.environ.pop("SKILL_SYNC_REPO", None)
+
+    def test_env_priority(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"SKILL_SYNC_REPO": "/tmp/custom"}):
+            self.assertEqual(sync._resolve_repo_dir(), "/tmp/custom")
+
+    def test_frozen_uses_home(self):
+        from unittest.mock import patch
+        with patch.object(sys, "frozen", True, create=True):
+            self.assertEqual(sync._resolve_repo_dir(), os.path.expanduser("~/skill-sync"))
+
+    def test_dev_uses_script_dir(self):
+        self.assertEqual(sync._resolve_repo_dir(), os.path.dirname(os.path.abspath(sync.__file__)))
+
+
+class TestVersion(unittest.TestCase):
+    def test_version_file_priority(self):
+        from unittest.mock import patch
+        tmp = tempfile.mkdtemp()
+        try:
+            with open(os.path.join(tmp, "VERSION.txt"), "w") as f:
+                f.write("1.2.3\n")
+            with patch.object(sys, "_MEIPASS", tmp, create=True):
+                self.assertEqual(sync._read_version(), "1.2.3")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_version_fallback(self):
+        from unittest.mock import patch
+        with patch.object(sys, "_MEIPASS", "/nonexistent", create=True):
+            self.assertEqual(sync._read_version(), sync.__version__)
+
+
 if __name__ == "__main__":
     unittest.main()

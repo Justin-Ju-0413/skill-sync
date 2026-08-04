@@ -14,7 +14,33 @@ import shutil
 import subprocess
 import sys
 
-REPO_DIR = os.path.dirname(os.path.abspath(__file__))
+__version__ = "0.1.0"
+
+
+def _resolve_repo_dir():
+    """中心仓库目录：SKILL_SYNC_REPO > 打包态 ~/skill-sync > 脚本所在目录。"""
+    env = os.environ.get("SKILL_SYNC_REPO")
+    if env:
+        return os.path.abspath(env)
+    if getattr(sys, "frozen", False):
+        return os.path.expanduser("~/skill-sync")
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _read_version():
+    """版本号：VERSION.txt（CI 注入）优先，否则内置 __version__。"""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    try:
+        with open(os.path.join(base, "VERSION.txt"), encoding="utf-8") as f:
+            v = f.read().strip()
+        if v:
+            return v
+    except OSError:
+        pass
+    return __version__
+
+
+REPO_DIR = _resolve_repo_dir()
 COMMON_DIR = os.path.join(REPO_DIR, "common")
 METADATA_FILE = os.path.join(REPO_DIR, "metadata.json")
 
