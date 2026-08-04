@@ -12,6 +12,7 @@ python3 sync.py collect --only opencode,codex
 python3 sync.py push                   # 从 common/ 分发到四端（幂等）
 python3 sync.py conflicts              # 查看冲突
 python3 sync.py selftest               # 临时目录自检
+python3 sync.py serve --port 8765   # 启动仪表盘 http://127.0.0.1:8765
 ```
 
 所有变更命令支持 `--dry-run`。

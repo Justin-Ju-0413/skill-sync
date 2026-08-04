@@ -507,15 +507,246 @@ PAGE_HTML = """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>skill-sync 仪表盘</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --blue:#2f6fed; --orange:#e8823a; --green:#3aa655; --purple:#8b5cf6;
+          --red:#e5484d; --bg:#f6f7f9; --card:#fff; --line:#e3e6eb; --text:#1c2330; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { background: var(--card); border-bottom: 1px solid var(--line);
+           padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  #updated { color:#6b7480; font-size: 13px; margin-left: auto; }
+  button { background: var(--blue); color:#fff; border:0; border-radius:6px;
+           padding: 6px 14px; cursor: pointer; font-size: 13px; }
+  main { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+  .cards { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius:10px;
+          padding: 16px 18px; }
+  .card .num { font-size: 28px; font-weight: 700; }
+  .card .lbl { font-size: 13px; color:#6b7480; margin-top: 4px; }
+  .card.red .num { color: var(--red); }
+  .row { display:grid; grid-template-columns: 380px 1fr; gap: 14px; margin-top: 14px; }
+  .panel { background: var(--card); border:1px solid var(--line); border-radius:10px;
+           padding: 16px 18px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; }
+  .badge { display:inline-block; padding: 2px 8px; border-radius: 10px;
+           font-size: 12px; color:#fff; margin-right: 4px; }
+  .b-opencode { background: var(--blue); } .b-claude { background: var(--orange); }
+  .b-codex { background: var(--green); } .b-hermes { background: var(--purple); }
+  .conflict-item { border:1px solid #f5c2c4; background:#fef2f2; border-radius:8px;
+                   padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+  .conflict-item .name { font-weight: 600; color: var(--red); }
+  .code { font-family: Menlo, Consolas, monospace; font-size: 12px; color:#4a5462; }
+  .ep-row { display:flex; align-items:center; gap:10px; padding: 8px 0;
+            border-bottom: 1px solid var(--line); }
+  .ep-row .ep-name { width: 90px; font-weight: 600; }
+  .ep-bar { flex:1; height: 14px; background:#eef0f3; border-radius: 7px; overflow:hidden;
+            display:flex; }
+  .ep-bar div { height: 100%; }
+  .seg-same { background: var(--green); } .seg-missing { background: #c9ced6; }
+  .seg-different { background: var(--orange); } .seg-extra { background: var(--purple); }
+  .ep-count { width: 210px; font-size: 12px; color:#6b7480; text-align:right; }
+  .filters { display:flex; gap: 10px; margin-bottom: 10px; }
+  .filters input, .filters select { border:1px solid var(--line); border-radius:6px;
+                                    padding: 6px 10px; font-size: 13px; }
+  .filters input { flex:1; }
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align:left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { background:#fafbfc; font-weight: 600; color:#4a5462; }
+  tr.conflict-row td { background:#fef2f2; }
+  tr.conflict-row td:first-child { color: var(--red); font-weight:600; }
+  .state-tag { font-size: 12px; padding: 1px 8px; border-radius: 8px; }
+  .st-same { background:#e4f4e7; color:#1f7a3a; }
+  .st-missing { background:#eceff3; color:#5b6673; }
+  .st-different { background:#fdeee0; color:#b35c16; }
+  .st-extra { background:#f0e9fd; color:#6d3fd6; }
+  .ok { color: var(--green); font-weight: 600; }
+  .missing-path { color:#9aa3ad; }
+  #bars-fallback { display:none; }
+  footer { text-align:center; color:#9aa3ad; font-size: 12px; padding: 20px; }
+</style>
 </head>
 <body>
-<h1>skill-sync 仪表盘（占位页 — Task 3 替换）</h1>
-<div id="chart-container"></div>
+<header>
+  <h1>skill-sync 仪表盘</h1>
+  <button onclick="load()">刷新</button>
+  <span id="updated"></span>
+</header>
+<main>
+  <h2 style="margin:0 0 12px;font-size:15px;">概览</h2>
+  <section class="cards" id="cards"></section>
+
+  <section class="row">
+    <div class="panel">
+      <h2>各端技能分布</h2>
+      <div style="position:relative; height:220px;"><canvas id="chart-container"></canvas></div>
+      <div id="bars-fallback">Chart.js 加载失败，已降级为横条视图</div>
+    </div>
+    <div class="panel">
+      <h2>冲突面板</h2>
+      <div id="conflicts"></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:14px;">
+    <h2>端间差异视图</h2>
+    <div id="endpoint-diff"></div>
+  </section>
+
+  <section class="panel" style="margin-top:14px;">
+    <h2>技能明细表</h2>
+    <div class="filters">
+      <input id="search" placeholder="搜索技能名称…" oninput="renderTable()">
+      <select id="src-filter" onchange="renderTable()">
+        <option value="">全部来源</option>
+        <option value="opencode">opencode</option>
+        <option value="claude">claude</option>
+        <option value="codex">codex</option>
+        <option value="hermes">hermes</option>
+      </select>
+      <select id="state-filter" onchange="renderTable()">
+        <option value="">全部状态</option>
+        <option value="same">一致</option>
+        <option value="different">不同</option>
+        <option value="missing">缺失</option>
+      </select>
+    </div>
+    <table id="table">
+      <thead><tr>
+        <th>名称</th><th>来源</th><th>校验和(8位)</th>
+        <th>更新时间</th><th>端状态</th><th>冲突</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+<footer>skill-sync · python3 sync.py serve · 数据实时扫描自四端目录</footer>
 <script>
-fetch('/api/state').then(r => r.json()).then(s => {
-  document.body.innerHTML += '<pre>' + JSON.stringify(s.summary) + '</pre>';
-});
+let STATE = null;
+
+function epBadges(sources) {
+  return (sources || []).map(s => `<span class="badge b-${s}">${s}</span>`).join("");
+}
+
+function card(label, num, cls) {
+  return `<div class="card ${cls || ''}"><div class="num">${num}</div><div class="lbl">${label}</div></div>`;
+}
+
+function syncRate(s) {
+  const n = s.summary.total_skills;
+  if (!n) return "—";
+  let same = 0;
+  Object.values(s.endpoints).forEach(e => { same += e.diff.same; });
+  return Math.round(same / (n * Object.keys(s.endpoints).length) * 100) + "%";
+}
+
+function renderCards(s) {
+  document.getElementById("cards").innerHTML =
+    card("技能总数", s.summary.total_skills) +
+    card("冲突数", s.summary.conflict_count, s.summary.conflict_count ? "red" : "") +
+    card("端数量", s.summary.endpoint_count) +
+    card("同步度", syncRate(s));
+}
+
+function renderChart(s) {
+  const labels = Object.keys(s.endpoints);
+  const counts = labels.map(k => s.endpoints[k].count);
+  const el = document.getElementById("chart-container");
+  const fb = document.getElementById("bars-fallback");
+  if (typeof Chart === "undefined") {
+    el.style.display = "none";
+    fb.style.display = "block";
+    fb.innerHTML = labels.map((k, i) =>
+      `<div class="ep-row"><span class="ep-name">${k}</span>
+       <div class="ep-bar"><div style="width:${Math.max(2, counts[i] / Math.max.apply(null, counts) * 100)}%;background:#2f6fed"></div></div>
+       <span class="ep-count">${counts[i]} 技能</span></div>`).join("");
+    return;
+  }
+  if (window._chart) { window._chart.destroy(); }
+  window._chart = new Chart(el, { type: "doughnut",
+    data: { labels, datasets: [{ data: counts,
+      backgroundColor: ["#2f6fed", "#e8823a", "#3aa655", "#8b5cf6"] }] },
+    options: { plugins: { legend: { position: "bottom" } } } });
+}
+
+function renderConflicts(s) {
+  const box = document.getElementById("conflicts");
+  if (!s.conflicts.length) { box.innerHTML = '<span class="ok">无冲突</span>'; return; }
+  box.innerHTML = s.conflicts.map(c => {
+    const rows = c.versions.map((v, i) =>
+      `<div class="code">${v} · ${c.sha256[i].slice(0, 8)}</div>`).join("");
+    return `<div class="conflict-item"><span class="name">${c.name}</span> — 来自 ${c.endpoint}
+      <div style="margin-top:6px;">${rows}</div></div>`;
+  }).join("");
+}
+
+function renderEndpointDiff(s) {
+  const box = document.getElementById("endpoint-diff");
+  const maxN = Math.max.apply(null, Object.values(s.endpoints).map(e => e.count), 1);
+  box.innerHTML = Object.entries(s.endpoints).map(([name, e]) => {
+    const d = e.diff;
+    const pct = n => Math.round(n / maxN * 100) || 0;
+    const seg = (n, cls) => n ? `<div class="seg-${cls}" style="width:${pct(n)}%" title="${cls}:${n}"></div>` : "";
+    const pathInfo = e.exists ? `${e.count} 技能` : `<span class="missing-path">路径不存在</span>`;
+    return `<div class="ep-row">
+      <span class="ep-name">${name}</span>
+      <div class="ep-bar">${seg(d.same, "same")}${seg(d.different, "different")}${seg(d.missing, "missing")}${seg(d.extra, "extra")}</div>
+      <span class="ep-count">${pathInfo} · 一致${d.same} 不同${d.different} 缺失${d.missing} 独有${d.extra}</span>
+    </div>`;
+  }).join("");
+}
+
+function stateTag(state) {
+  const map = { same: "一致", different: "不同", missing: "缺失", extra: "独有" };
+  return `<span class="state-tag st-${state}">${map[state] || state}</span>`;
+}
+
+function renderTable() {
+  if (!STATE) return;
+  const q = document.getElementById("search").value.toLowerCase();
+  const src = document.getElementById("src-filter").value;
+  const st = document.getElementById("state-filter").value;
+  const tbody = document.querySelector("#table tbody");
+  const rows = STATE.skills
+    .filter(s => !q || s.name.toLowerCase().includes(q))
+    .filter(s => !src || (s.sources || []).includes(src))
+    .filter(s => !st || Object.values(s.endpoint_state).includes(st))
+    .map(s => {
+      const sts = Object.entries(s.endpoint_state).map(([ep, v]) =>
+        `<span class="state-tag st-${v}">${ep}:${v}</span>`).join(" ");
+      const conflict = Object.keys(s.conflicts || {}).length ? "冲突" : "—";
+      return `<tr class="${conflict === "冲突" ? "conflict-row" : ""}">
+        <td>${s.name}</td>
+        <td>${epBadges(s.sources)}</td>
+        <td class="code">${s.sha8}</td>
+        <td>${(s.updated_at || "").replace("T", " ").slice(0, 19)}</td>
+        <td>${sts || "—"}</td>
+        <td>${conflict}</td>
+      </tr>`;
+    }).join("");
+  tbody.innerHTML = rows || '<tr><td colspan="6">无匹配技能</td></tr>';
+}
+
+function load() {
+  fetch('/api/state').then(r => r.json()).then(s => {
+    STATE = s;
+    document.getElementById("updated").textContent = "更新于 " + s.generated_at.replace("T", " ").slice(0, 19);
+    renderCards(s);
+    renderChart(s);
+    renderConflicts(s);
+    renderEndpointDiff(s);
+    renderTable();
+  }).catch(e => {
+    document.getElementById("cards").innerHTML =
+      `<div class="card red"><div class="num">!</div><div class="lbl">加载失败: ${e}</div></div>`;
+  });
+}
+
+document.addEventListener("DOMContentLoaded", load);
 </script>
 </body>
 </html>

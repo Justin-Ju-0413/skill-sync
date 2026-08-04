@@ -630,5 +630,16 @@ class TestServe(unittest.TestCase):
             s.close()
 
 
+class TestPageHTML(unittest.TestCase):
+    def test_page_contains_all_modules(self):
+        html = sync.PAGE_HTML
+        for marker in ["概览", "chart-container", "冲突面板", "端间差异", "明细表",
+                       "endpoint_state", "fetch('/api/state')", "chart.js", "降级"]:
+            self.assertIn(marker, html, f"缺少标记: {marker}")
+
+    def test_page_no_placeholder(self):
+        self.assertNotIn("占位页", sync.PAGE_HTML)
+
+
 if __name__ == "__main__":
     unittest.main()
