@@ -379,6 +379,7 @@ def cmd_selftest(args):
     endpoints = {
         "alpha": os.path.join(base, "alpha"),
         "beta": os.path.join(base, "beta"),
+        "gamma": os.path.join(base, "gamma"),
     }
     # alpha 有 foo, beta 有 foo(不同) + bar
     _mk_skill(endpoints["alpha"], "foo", extra="v1")
@@ -399,11 +400,22 @@ def cmd_selftest(args):
         assert os.path.isdir(os.path.join(common, "foo@beta")), "冲突副本缺失"
         assert not os.path.exists(os.path.join(common, "junk.zip")), "zip 不应入仓库"
         assert not os.path.exists(os.path.join(common, "plain")), "无 SKILL.md 不应入仓库"
-        # 同步到无任何技能的 beta
-        target = endpoints["beta"]
+        # 同步到空端 gamma（push 必须真正创建并安装技能）
+        target = endpoints["gamma"]
         assert sync.cmd_push(ns) == 0, "push 失败"
-        assert os.path.isfile(os.path.join(target, "bar", "SKILL.md")), "bar 未推送"
-        assert os.path.isfile(os.path.join(target, "foo", "SKILL.md")), "foo 主副本已推送（覆盖 beta 的旧版本）"
+        # beta 原有内容保持不变（对 beta 而言 push 只做跳过）
+        assert os.path.isfile(os.path.join(endpoints["beta"], "bar", "SKILL.md")), "beta/bar 应保留"
+        assert os.path.isfile(os.path.join(endpoints["beta"], "foo", "SKILL.md")), "beta/foo 应保留"
+        with open(os.path.join(endpoints["beta"], "foo", "SKILL.md")) as f:
+            assert "v2-different" in f.read(), "beta/foo 内容不应被覆盖"
+        # gamma 收到无冲突的 bar，内容与 common/bar 一致（真实安装验证）
+        assert os.path.isfile(os.path.join(target, "bar", "SKILL.md")), "bar 未安装到 gamma"
+        with open(os.path.join(common, "bar", "SKILL.md")) as f:
+            common_bar = f.read()
+        with open(os.path.join(target, "bar", "SKILL.md")) as f:
+            assert f.read() == common_bar, "gamma/bar 内容应与 common/bar 一致"
+        # foo 带冲突标记，按设计不向任何端分发
+        assert not os.path.exists(os.path.join(target, "foo")), "冲突标记技能不应分发到 gamma"
         assert not os.path.exists(os.path.join(target, "foo@beta")), "冲突副本不应推送"
         assert not os.path.exists(os.path.join(target, "junk.zip")), "zip 不应推送"
         # 幂等
