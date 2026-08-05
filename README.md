@@ -4,6 +4,10 @@
 
 # skill-sync
 
+> **已合并入 [AIHome](https://github.com/Justin-Ju-0413/aihome)**（2026-08-05）：本仓库冻结，不再发布新版本。
+> 技能同步（collect/push/冲突管理）已并入 AIHome 工作台，数据自动迁移至 `~/.aihome/repo`。
+> 已发布的 v0.1.0 三平台桌面版仍可使用，但建议改用 AIHome。
+
 **Synchronize skills, keep truth local.**
 **同步技能,真相留在本地。**
 
